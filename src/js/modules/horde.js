@@ -261,6 +261,10 @@ export default {
 
         // Prepare combat stats
         const playerStats = store.state.horde.cachePlayerStats;
+        const aliveMembers = store.getters['horde/partyAlive'];
+        const member = aliveMembers.length > 0 ? aliveMembers[0] : null;
+        const mIdx = member !== null ? store.state.horde.party.indexOf(member) : -1;
+        const mStats = mIdx >= 0 ? store.state.horde.cachePartyStats[mIdx] : playerStats;
         let simulation = {...newSimulation};
         let secondsLeft = seconds;
 
@@ -333,15 +337,16 @@ export default {
                     enemyHealth = Math.max(0, enemyHealth - enemyStats.poison);
                 }
 
-                if (store.state.horde.player.health > 0) {
-                    const isStunned = store.state.horde.player.stun > 0;
+                if (aliveMembers.length > 0) {
+                    const isStunned = member.stun > 0;
 
                     // determine if the chosen attack can be used
                     let usedAttack = null;
                     let item = null;
                     let activeMult = 1;
-                    if (store.state.horde.player.silence > 0) {
-                        store.commit('horde/updatePlayerKey', {key: 'silence', value: Math.max(0, store.state.horde.player.silence - 1 - playerStats.statusResist)});
+                    if (member.silence > 0) {
+                        store.commit('horde/updatePlayerKey', {key: 'silence', value: Math.max(0, member.silence - 1 - mStats.statusResist)});
+                        if (mIdx >= 0) store.commit('horde/updateMemberKey', {index: mIdx, key: 'silence', value: Math.max(0, member.silence - 1 - mStats.statusResist)});
                     } else if (store.state.horde.chosenActive) {
                         if (subfeature === 0) {
                             item = store.state.horde.items[store.state.horde.chosenActive];
@@ -362,10 +367,11 @@ export default {
                     }
 
                     if (isStunned) {
-                        store.commit('horde/updatePlayerKey', {key: 'stun', value: Math.max(0, store.state.horde.player.stun - 1 - playerStats.statusResist)});
+                        store.commit('horde/updatePlayerKey', {key: 'stun', value: Math.max(0, member.stun - 1 - mStats.statusResist)});
+                        if (mIdx >= 0) store.commit('horde/updateMemberKey', {index: mIdx, key: 'stun', value: Math.max(0, member.stun - 1 - mStats.statusResist)});
                     }
                     if (!isStunned || usedAttack) {
-                        // PLAYER ATTACK
+                        // PLAYER ATTACK (member index 0)
                         const divisionShieldMult = enemyStats.divisionShield + 1;
                         let damage = 0;
                         let hitShield = false;
