@@ -139,7 +139,58 @@ export default {
                     return {};
             }
         },
-        memberLocalStats: () => () => ({ base: {}, mult: {}, bonus: {} }),
+        memberLocalStats: (state, getters, rootState) => (index) => {
+            const member = state.party[index];
+            if (!member) return { base: {}, mult: {}, bonus: {} };
+
+            const result = { base: {}, mult: {}, bonus: {} };
+            const subfeature = rootState.system.features.horde.currentSubfeature;
+
+            if (subfeature === 0 && member.equipLoadout) {
+                for (const itemName of member.equipLoadout) {
+                    const item = state.items[itemName];
+                    if (item && item.equipped && item.found) {
+                        const effects = item.stats(item.level, item.stacks);
+                        for (const eff of effects) {
+                            if (eff.type === 'text') continue;
+                            const statName = decapitalize(eff.name.slice(5));
+                            if (eff.type === 'base') {
+                                result.base[statName] = (result.base[statName] || 0) + eff.value;
+                            } else if (eff.type === 'mult') {
+                                result.mult[statName] = (result.mult[statName] || 1) * eff.value;
+                            } else if (eff.type === 'bonus') {
+                                result.bonus[statName] = (result.bonus[statName] || 0) + eff.value;
+                            }
+                        }
+                    }
+                }
+            } else if (subfeature === 1 && member.skillLevel && member.classId) {
+                const classObj = state.fighterClass[member.classId];
+                if (classObj) {
+                    for (const [skillName, level] of Object.entries(member.skillLevel)) {
+                        if (level > 0) {
+                            const skill = classObj.skills[skillName];
+                            if (skill && skill.effect) {
+                                for (const eff of skill.effect) {
+                                    if (eff.type === 'text') continue;
+                                    const statName = decapitalize(eff.name.slice(5));
+                                    const value = typeof eff.value === 'function' ? eff.value(level) : eff.value;
+                                    if (eff.type === 'base') {
+                                        result.base[statName] = (result.base[statName] || 0) + value;
+                                    } else if (eff.type === 'mult') {
+                                        result.mult[statName] = (result.mult[statName] || 1) * value;
+                                    } else if (eff.type === 'bonus') {
+                                        result.bonus[statName] = (result.bonus[statName] || 0) + value;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            return result;
+        },
         partyAlive: (state) => {
             return state.party.filter(m => !m.dead);
         },
