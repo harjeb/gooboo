@@ -106,18 +106,29 @@ function getDamage(amount, type, offender, defender) {
     return amount * offender[type + 'Attack'] * defender[type + 'Taken'];
 }
 
-function applyCritEffects(amount) {
+function applyCritEffects(amount, memberIndex) {
+    const member = store.state.horde.party[memberIndex];
+    const memberStats = store.state.horde.cachePartyStats[memberIndex];
+
     const energyOnCrit = store.getters['tag/values']('hordeEnergyOnCrit')[0];
     const healOnCrit = store.getters['tag/values']('hordeHealOnCrit')[0];
     const restoreCooldownOnCrit = store.getters['tag/values']('hordeRestoreCooldownOnCrit')[0];
     const bloodOnCrit = store.getters['tag/values']('hordeBloodOnCrit')[0];
     const stunOnCrit = store.getters['tag/values']('hordeStunOnCrit')[0];
 
-    if (energyOnCrit > 0 && store.state.horde.player.energy < store.state.horde.cachePlayerStats.energy) {
-        store.dispatch('horde/updateEnergy', Math.min(store.state.horde.player.energy + energyOnCrit * amount, store.state.horde.cachePlayerStats.energy));
+    if (energyOnCrit > 0 && member.energy < memberStats.energy) {
+        store.commit('horde/updateMemberKey', {index: memberIndex, key: 'energy',
+            value: Math.min(member.energy + energyOnCrit * amount, memberStats.energy)});
+        if (memberIndex === 0) {
+            store.dispatch('horde/updateEnergy', Math.min(member.energy + energyOnCrit * amount, memberStats.energy));
+        }
     }
     if (healOnCrit > 0) {
-        store.commit('horde/updatePlayerKey', {key: 'health', value: Math.min(store.state.horde.cachePlayerStats.health, store.state.horde.player.health + store.state.horde.cachePlayerStats.health * store.state.horde.cachePlayerStats.healing * healOnCrit * amount)});
+        const newHealth = Math.min(memberStats.health, member.health + memberStats.health * memberStats.healing * healOnCrit * amount);
+        store.commit('horde/updateMemberKey', {index: memberIndex, key: 'health', value: newHealth});
+        if (memberIndex === 0) {
+            store.commit('horde/updatePlayerKey', {key: 'health', value: newHealth});
+        }
     }
     if (restoreCooldownOnCrit > 0) {
         tickPlayerCooldowns(restoreCooldownOnCrit * amount);
@@ -355,6 +366,13 @@ export default {
                         const mStats = store.state.horde.cachePartyStats[mIdx];
                         const member = atkMember;
 
+                        const mWriteKey = (key, value) => {
+                            store.commit('horde/updateMemberKey', {index: mIdx, key, value});
+                            if (mIdx === 0) {
+                                store.commit('horde/updatePlayerKey', {key, value});
+                            }
+                        };
+
                         const isStunned = member.stun > 0;
 
                         let usedAttack = null;
@@ -362,7 +380,7 @@ export default {
                         let activeMult = 1;
 
                         if (member.silence > 0) {
-                            store.commit('horde/updatePlayerKey', {key: 'silence', value: Math.max(0, member.silence - 1 - mStats.statusResist)});
+                            mWriteKey('silence', Math.max(0, member.silence - 1 - mStats.statusResist));
                             if (mIdx >= 0) store.commit('horde/updateMemberKey', {index: mIdx, key: 'silence', value: Math.max(0, member.silence - 1 - mStats.statusResist)});
                         } else if (store.state.horde.chosenActive) {
                         if (subfeature === 0) {
@@ -384,7 +402,7 @@ export default {
                     }
 
                     if (isStunned) {
-                        store.commit('horde/updatePlayerKey', {key: 'stun', value: Math.max(0, member.stun - 1 - mStats.statusResist)});
+                        mWriteKey('stun', Math.max(0, member.stun - 1 - mStats.statusResist));
                         if (mIdx >= 0) store.commit('horde/updateMemberKey', {index: mIdx, key: 'stun', value: Math.max(0, member.stun - 1 - mStats.statusResist)});
                     }
                     if (!isStunned || usedAttack) {
@@ -420,31 +438,31 @@ export default {
                                         const crits = Math.max(randomRound(mStats.critChance + member.nocrit * store.getters['tag/values']('hordeCritOnNonCrit')[0]), member.forcecrit > store.getters['tag/values']('hordeFirstAttacksCrit')[0] ? 1 : 0);
                                         if (crits > 0) {
                                             value *= mStats.critMult * critEffect * crits + 1;
-                                            applyCritEffects(crits);
-                                            store.commit('horde/updatePlayerKey', {key: 'nocrit', value: 0});
+                                            applyCritEffects(crits, mIdx);
+                                            mWriteKey('nocrit', 0);
                                             if (member.forcecrit > store.getters['tag/values']('hordeFirstAttacksCrit')[0]) {
-                                                store.commit('horde/updatePlayerKey', {key: 'forcecrit', value: member.forcecrit + 1});
+                                                mWriteKey('forcecrit', member.forcecrit + 1);
                                             }
                                         } else {
-                                            store.commit('horde/updatePlayerKey', {key: 'nocrit', value: member.nocrit + 1});
+                                            mWriteKey('nocrit', member.nocrit + 1);
                                         }
                                     }
                                     if (elem.type === 'heal') {
-                                        store.commit('horde/updatePlayerKey', {key: 'health', value: Math.min(mStats.health, member.health + mStats.health * activeMult * mStats.healing * value)});
+                                        mWriteKey('health', Math.min(mStats.health, member.health + mStats.health * activeMult * mStats.healing * value));
                                     } else if (elem.type === 'refillEnergy') {
-                                        store.commit('horde/updatePlayerKey', {key: 'energy', value: Math.min(mStats.energy, member.energy + mStats.energy * activeMult * value)});
+                                        mWriteKey('energy', Math.min(mStats.energy, member.energy + mStats.energy * activeMult * value));
                                     } else if (elem.type === 'refillMana') {
-                                        store.commit('horde/updatePlayerKey', {key: 'mana', value: Math.min(mStats.mana, member.mana + mStats.mana * activeMult * value)});
+                                        mWriteKey('mana', Math.min(mStats.mana, member.mana + mStats.mana * activeMult * value));
                                     } else if (elem.type === 'stun') {
                                         store.commit('horde/updateEnemyKey', {key: 'stun', value: store.state.horde.enemy.stun + Math.round(activeMult * value)});
                                     } else if (elem.type === 'silence') {
                                         store.commit('horde/updateEnemyKey', {key: 'silence', value: store.state.horde.enemy.silence + Math.round(activeMult * value)});
                                     } else if (elem.type === 'revive') {
-                                        store.commit('horde/updatePlayerKey', {key: 'revive', value: Math.min(mStats.revive, member.revive + Math.round(activeMult * value))});
+                                        mWriteKey('revive', Math.min(mStats.revive, member.revive + Math.round(activeMult * value)));
                                     } else if (elem.type === 'reviveAll') {
-                                        store.commit('horde/updatePlayerKey', {key: 'revive', value: mStats.revive});
+                                        mWriteKey('revive', mStats.revive);
                                     } else if (elem.type === 'divisionShield') {
-                                        store.commit('horde/updatePlayerKey', {key: 'divisionShield', value: Math.max(Math.min(mStats.divisionShield, member.divisionShield) + Math.round(activeMult * value), member.divisionShield)});
+                                        mWriteKey('divisionShield', Math.max(Math.min(mStats.divisionShield, member.divisionShield) + Math.round(activeMult * value), member.divisionShield));
                                     } else if (elem.type === 'removeDivisionShield') {
                                         store.commit('horde/updateEnemyKey', {key: 'divisionShield', value: Math.ceil(store.state.horde.enemy.divisionShield * Math.pow(1 - value, activeMult))});
                                     } else if (elem.type === 'removeAttack') {
@@ -458,9 +476,9 @@ export default {
                                             hitShield = true;
                                         }
                                     } else if (elem.type === 'antidote') {
-                                        store.commit('horde/updatePlayerKey', {key: 'poison', value: member.poison * Math.pow(1 - value, activeMult)});
+                                        mWriteKey('poison', member.poison * Math.pow(1 - value, activeMult));
                                     } else if (elem.type === 'removeStun') {
-                                        store.commit('horde/updatePlayerKey', {key: 'stun', value: 0});
+                                        mWriteKey('stun', 0);
                                     } else if (elem.type === 'buff') {
                                         store.dispatch('horde/addBuff', {name: `${ subfeature === 0 ? 'equipment_' : '' }${ usedAttack }`, time: Math.round(activeMult * value), positive: true, effect: elem.effect});
                                     } else if (elem.type.substring(0, 9) === 'maxdamage') {
@@ -477,13 +495,13 @@ export default {
                                 }
 
                                 if (activeCost.health !== undefined) {
-                                    store.commit('horde/updatePlayerKey', {key: 'health', value: member.health * (1 - activeCost.health)});
+                                    mWriteKey('health', member.health * (1 - activeCost.health));
                                 }
                                 if (activeCost.energy !== undefined) {
-                                    store.dispatch('horde/updateEnergy', member.energy - activeCost.energy);
+                                    mWriteKey('energy', member.energy - activeCost.energy);
                                 }
                                 if (activeCost.mana !== undefined) {
-                                    store.dispatch('horde/updateMana', member.mana - activeCost.mana);
+                                    mWriteKey('mana', member.mana - activeCost.mana);
                                 }
                                 if (activeCost.mysticalShard !== undefined) {
                                     store.dispatch('currency/spend', {feature: 'horde', name: 'mysticalShard', amount: activeCost.mysticalShard});
@@ -500,7 +518,7 @@ export default {
                                 store.dispatch('horde/updateActiveTimer', 0);
 
                                 // Add stat for spellblade
-                                store.commit('horde/updatePlayerKey', {key: 'spells', value: member.spells + 1 + Math.round(store.getters['tag/values']('hordeSpellbladeOnActive')[0])});
+                                mWriteKey('spells', member.spells + 1 + Math.round(store.getters['tag/values']('hordeSpellbladeOnActive')[0]));
                             }
                             store.commit('horde/updateKey', {key: 'chosenActive', value: null});
                         } else {
@@ -537,9 +555,9 @@ export default {
                                 if (mStats.spellblade > 0) {
                                     damage += getDamage(mStats.attack * mStats.spellblade, 'magic', playerStats, enemyStats);
                                 }
-                                store.commit('horde/updatePlayerKey', {key: 'spells', value: member.spells - 1});
+                                mWriteKey('spells', member.spells - 1);
                             }
-                            store.commit('horde/updatePlayerKey', {key: 'hits', value: member.hits + 1});
+                            mWriteKey('hits', member.hits + 1);
 
                             // Apply special effects
                             const attackReduceValues = store.getters['tag/values']('hordeReduceAttackOnAttack');
@@ -548,12 +566,12 @@ export default {
                             }
 
                             if (crits > 0) {
-                                store.commit('horde/updatePlayerKey', {key: 'nocrit', value: 0});
+                                mWriteKey('nocrit', 0);
                                 if (member.forcecrit > store.getters['tag/values']('hordeFirstAttacksCrit')[0]) {
-                                    store.commit('horde/updatePlayerKey', {key: 'forcecrit', value: member.forcecrit + 1});
+                                    mWriteKey('forcecrit', member.forcecrit + 1);
                                 }
                             } else {
-                                store.commit('horde/updatePlayerKey', {key: 'nocrit', value: member.nocrit + 1});
+                                mWriteKey('nocrit', member.nocrit + 1);
                             }
 
                             damage = Math.max(damage - enemyStats.defense * enemyStats.maxHealth, 0) / divisionShieldMult;
@@ -572,7 +590,7 @@ export default {
                             }
 
                             if (crits > 0) {
-                                applyCritEffects(crits);
+                                applyCritEffects(crits, mIdx);
                             }
                         }
 

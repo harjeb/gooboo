@@ -2121,10 +2121,83 @@ export default {
 
             commit('updateKey', {key: 'cachePlayerStats', value: cacheObj});
 
-            // Sync to cachePartyStats for Phase 1
+            // Build per-member cachePartyStats
             if (state.party.length > 0) {
-                const partyCache = [...state.cachePartyStats];
-                partyCache[0] = cacheObj;
+                const partyCache = [];
+                for (let i = 0; i < state.party.length; i++) {
+                    const memberBase = getters.memberBaseStats(i);
+                    const memberLocal = getters.memberLocalStats(i);
+
+                    // Clone the global cache template and apply member-specific stats
+                    const memberCache = {};
+                    stats.forEach(name => {
+                        memberCache[name] = {
+                            name: `horde${ capitalize(name) }`,
+                            base: 0,
+                            mult: 1,
+                            bonus: 0,
+                        };
+                    });
+
+                    // Apply member base stats
+                    for (const [name, value] of Object.entries(memberBase)) {
+                        if (memberCache[name]) {
+                            memberCache[name].base += value;
+                        }
+                    }
+
+                    // Apply member local stats (equipment/skill contributions)
+                    if (memberLocal.base) {
+                        for (const [name, value] of Object.entries(memberLocal.base)) {
+                            if (memberCache[name]) {
+                                memberCache[name].base += value;
+                            }
+                        }
+                    }
+                    if (memberLocal.mult) {
+                        for (const [name, value] of Object.entries(memberLocal.mult)) {
+                            if (memberCache[name]) {
+                                memberCache[name].mult *= value;
+                            }
+                        }
+                    }
+                    if (memberLocal.bonus) {
+                        for (const [name, value] of Object.entries(memberLocal.bonus)) {
+                            if (memberCache[name]) {
+                                memberCache[name].bonus += value;
+                            }
+                        }
+                    }
+
+                    // Apply global buffs (same as main player)
+                    for (const [, buff] of Object.entries(state.playerBuff)) {
+                        buff.effect.forEach(effect => {
+                            const name = decapitalize(effect.name.slice(5));
+                            if (memberCache[name]) {
+                                if (effect.type === 'mult') {
+                                    memberCache[name].mult *= effect.value;
+                                } else {
+                                    memberCache[name][effect.type] += effect.value;
+                                }
+                            }
+                        });
+                    }
+
+                    // Calculate final values through global mult system
+                    const memberCacheObj = {};
+                    for (const [name, elem] of Object.entries(memberCache)) {
+                        memberCacheObj[name] = (['energy', 'mana'].includes(name) && memberBase[name] === undefined) ? 0 :
+                            rootGetters['mult/get'](elem.name, elem.base, elem.mult, elem.bonus);
+                    }
+                    const memberConvTotal = memberCacheObj.physicConversion + memberCacheObj.magicConversion + memberCacheObj.bioConversion;
+                    if (memberConvTotal > 0) {
+                        memberCacheObj.physicConversion /= memberConvTotal;
+                        memberCacheObj.magicConversion /= memberConvTotal;
+                        memberCacheObj.bioConversion /= memberConvTotal;
+                    }
+
+                    partyCache[i] = memberCacheObj;
+                }
                 commit('updateKey', {key: 'cachePartyStats', value: partyCache});
             }
 

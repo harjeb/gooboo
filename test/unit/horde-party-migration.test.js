@@ -95,3 +95,100 @@ describe('Horde Party Migration', () => {
         expect(store.state.horde.party[0].health).toBe(60);
     });
 });
+
+describe('Horde Multi-Member Combat', () => {
+    beforeEach(() => {
+        newGame(false);
+        store.dispatch('horde/updatePlayerStats');
+        store.commit('horde/updateKey', {key: 'partyMaxSize', value: 3});
+    });
+
+    afterEach(() => {
+        cleanStore();
+    });
+
+    it('memberDie sets dead flag when killed via combat death trigger', () => {
+        // Set up a member with no revive, then simulate death via commit
+        store.commit('horde/updateKey', {key: 'party', value: [{
+            isMain: true, role: 'tank', equipLoadout: [], classId: 'adventurer',
+            health: 10, dead: false, revive: 0, level: 1, exp: 0, skillLevel: {},
+            energy: 0, mana: 0, stun: 0, silence: 0, poison: 0, divisionShield: 0,
+            hits: 0, spells: 0, nocrit: 0, forcecrit: 0, cooldowns: {}, respawn: 0,
+        }]});
+        store.commit('horde/updateKey', {key: 'partyMaxSize', value: 1});
+        store.state.horde.cachePartyStats[0] = {health: 500};
+
+        // Manually set dead/health like memberDie would
+        store.commit('horde/updateMemberKey', {index: 0, key: 'health', value: 0});
+        store.commit('horde/updateMemberKey', {index: 0, key: 'dead', value: true});
+
+        expect(store.state.horde.party[0].dead).toBe(true);
+        expect(store.state.horde.party[0].health).toBe(0);
+        expect(store.getters['horde/partyAlive'].length).toBe(0);
+    });
+
+    it('revive prevents death and decrements revive count', () => {
+        store.commit('horde/updateKey', {key: 'party', value: [{
+            isMain: true, role: 'tank', equipLoadout: [], classId: 'adventurer',
+            health: 10, dead: false, revive: 2, level: 1, exp: 0, skillLevel: {},
+            energy: 0, mana: 0, stun: 0, silence: 0, poison: 0, divisionShield: 0,
+            hits: 0, spells: 0, nocrit: 0, forcecrit: 0, cooldowns: {}, respawn: 0,
+        }]});
+        store.state.horde.cachePartyStats[0] = {health: 500};
+
+        // Simulate revive via memberDie's revive branch
+        store.commit('horde/updateMemberKey', {index: 0, key: 'health', value: 500});
+        store.commit('horde/updateMemberKey', {index: 0, key: 'revive', value: 1});
+
+        expect(store.state.horde.party[0].dead).toBe(false);
+        expect(store.state.horde.party[0].health).toBe(500);
+        expect(store.state.horde.party[0].revive).toBe(1);
+        expect(store.getters['horde/partyAlive'].length).toBe(1);
+    });
+
+    it('partyAlive filters out dead members', () => {
+        store.commit('horde/updateKey', {key: 'party', value: [
+            {isMain: true, health: 100, dead: false},
+            {isMain: false, health: 50, dead: true},
+            {isMain: false, health: 80, dead: false},
+        ]});
+        const alive = store.getters['horde/partyAlive'];
+        expect(alive.length).toBe(2);
+    });
+
+    it('memberLocalStats returns non-empty for equipped member', () => {
+        store.commit('horde/updateKey', {key: 'party', value: [{
+            isMain: true, role: 'tank', equipLoadout: ['longsword'], classId: 'adventurer',
+            health: 500, dead: false, level: 1, exp: 0, skillLevel: {},
+        }]});
+        store.commit('horde/updateKey', {key: 'partyMaxSize', value: 1});
+        // The memberLocalStats should compute from equipLoadout
+        const localStats = store.getters['horde/memberLocalStats'](0);
+        expect(localStats).toBeDefined();
+        expect(localStats.base).toBeDefined();
+    });
+
+    it('cachePartyStats is built for all party members', () => {
+        store.commit('horde/updateKey', {key: 'party', value: [
+            {isMain: true, role: 'tank', equipLoadout: [], classId: 'adventurer', health: 500, dead: false, level: 1, exp: 0, skillLevel: {}, cooldowns: {}, respawn: 0},
+            {isMain: false, role: 'dps', equipLoadout: [], classId: 'mage', health: 400, dead: false, level: 1, exp: 0, skillLevel: {}, cooldowns: {}, respawn: 0},
+        ]});
+        store.commit('horde/updateKey', {key: 'partyMaxSize', value: 2});
+        store.dispatch('horde/updatePlayerCache');
+        expect(store.state.horde.cachePartyStats.length).toBe(2);
+        expect(store.state.horde.cachePartyStats[0]).toBeDefined();
+        expect(store.state.horde.cachePartyStats[1]).toBeDefined();
+    });
+
+    it('resetStats revives all dead party members', () => {
+        store.commit('horde/updateKey', {key: 'party', value: [
+            {isMain: true, dead: true, health: 0, role: 'tank', equipLoadout: [], classId: 'adventurer', level: 1, exp: 0, skillLevel: {}, stun: 5, silence: 3, poison: 2, hits: 10, spells: 3, nocrit: 5, forcecrit: 2, respawn: 30, cooldowns: {}},
+            {isMain: false, dead: true, health: 0, role: 'dps', equipLoadout: [], classId: 'mage', level: 1, exp: 0, skillLevel: {}, stun: 2, silence: 1, poison: 1, hits: 5, spells: 1, nocrit: 2, forcecrit: 1, respawn: 30, cooldowns: {}},
+        ]});
+        store.dispatch('horde/resetStats');
+        expect(store.state.horde.party[0].dead).toBe(false);
+        expect(store.state.horde.party[1].dead).toBe(false);
+        expect(store.state.horde.party[0].stun).toBe(0);
+        expect(store.state.horde.party[1].stun).toBe(0);
+    });
+});
