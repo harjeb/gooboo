@@ -109,6 +109,21 @@ export default {
     },
     getters: {
         playerBaseStats: (state, getters, rootState) => {
+            if (state.party.length === 0) {
+                // Fallback for before migration completes
+                const subfeature = rootState.system.features.horde.currentSubfeature;
+                switch (subfeature) {
+                    case 0:
+                        return { attack: 5, health: 500 };
+                    case 1:
+                        return state.fighterClass[state.selectedClass].baseStats;
+                    default:
+                        return {};
+                }
+            }
+            return getters.memberBaseStats(0);
+        },
+        memberBaseStats: (state, getters, rootState) => (index) => {
             const subfeature = rootState.system.features.horde.currentSubfeature;
             switch (subfeature) {
                 case 0:
@@ -116,11 +131,21 @@ export default {
                         attack: 5,
                         health: 500
                     };
-                case 1:
-                    return state.fighterClass[state.selectedClass].baseStats;
+                case 1: {
+                    const classId = state.party[index]?.classId || state.selectedClass;
+                    return state.fighterClass[classId].baseStats;
+                }
                 default:
                     return {};
             }
+        },
+        memberLocalStats: (state, getters, rootState) => (index) => {
+            // Phase 1 placeholder — returns empty. Will be populated in Phase 3
+            // when per-member equipment loadouts and skill allocations are implemented.
+            return { base: {}, mult: {}, bonus: {} };
+        },
+        partyAlive: (state) => {
+            return state.party.filter(m => !m.dead);
         },
         enemyStats: (state, getters, rootState) => (difficulty, combo = 0, baseAttack = 2, baseHealth = 50) => {
             const subfeature = rootState.system.features.horde.currentSubfeature;
