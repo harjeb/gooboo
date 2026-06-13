@@ -139,11 +139,7 @@ export default {
                     return {};
             }
         },
-        memberLocalStats: (state, getters, rootState) => (index) => {
-            // Phase 1 placeholder — returns empty. Will be populated in Phase 3
-            // when per-member equipment loadouts and skill allocations are implemented.
-            return { base: {}, mult: {}, bonus: {} };
-        },
+        memberLocalStats: () => () => ({ base: {}, mult: {}, bonus: {} }),
         partyAlive: (state) => {
             return state.party.filter(m => !m.dead);
         },
@@ -842,6 +838,17 @@ export default {
             }
 
             commit('updateKey', {key: 'player', value: newPlayerStats});
+
+            // Sync party[0] to match player during transition
+            if (state.party.length === 0) {
+                commit('updateKey', {key: 'party', value: [{...newPlayerStats, isMain: true, role: 'tank', taunt: state.taunt, equipLoadout: [], classId: state.selectedClass, level: Math.floor(state.expLevel || 0), exp: state.expLevel || 0, skillLevel: {...state.skillLevel}, cooldowns: {}, respawn: 0, dead: false}]});
+                commit('updateKey', {key: 'cachePartyStats', value: [{}]});
+            } else {
+                for (const [key, value] of Object.entries(newPlayerStats)) {
+                    commit('updateMemberKey', {index: 0, key, value});
+                }
+            }
+
             dispatch('updatePlayerAttackMult', 1);
             dispatch('checkPlayerHealth');
         },
@@ -1759,6 +1766,10 @@ export default {
             commit('updateKey', {key: 'raidbossStacks', value: 0});
             commit('updateKey', {key: 'playerAttackMult', value: 1});
             commit('updateKey', {key: 'courageScore', value: 0});
+            commit('updateKey', {key: 'party', value: []});
+            commit('updateKey', {key: 'cachePartyStats', value: []});
+            commit('updateKey', {key: 'partyMaxSize', value: 1});
+            commit('updateKey', {key: 'recruitPool', value: {}});
             dispatch('updateActiveTimer', 0);
             dispatch('updateNostalgia');
             dispatch('applyRaidEffect');
@@ -2034,6 +2045,13 @@ export default {
             cacheObj.bioConversion /= conversionTotal;
 
             commit('updateKey', {key: 'cachePlayerStats', value: cacheObj});
+
+            // Sync to cachePartyStats for Phase 1
+            if (state.party.length > 0) {
+                const partyCache = [...state.cachePartyStats];
+                partyCache[0] = cacheObj;
+                commit('updateKey', {key: 'cachePartyStats', value: partyCache});
+            }
 
             // Check quests
             if (subfeature === 1) {
