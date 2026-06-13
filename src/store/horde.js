@@ -1157,6 +1157,19 @@ export default {
             commit('updateKey', {key: 'playerBuff', value: {}});
             dispatch('updatePlayerStats');
             dispatch('updateEnemyStats');
+
+            // Reset all party members' runtime state (revive dead, clear status)
+            for (let i = 0; i < state.party.length; i++) {
+                commit('updateMemberKey', {index: i, key: 'dead', value: false});
+                commit('updateMemberKey', {index: i, key: 'stun', value: 0});
+                commit('updateMemberKey', {index: i, key: 'silence', value: 0});
+                commit('updateMemberKey', {index: i, key: 'poison', value: 0});
+                commit('updateMemberKey', {index: i, key: 'hits', value: 0});
+                commit('updateMemberKey', {index: i, key: 'spells', value: 0});
+                commit('updateMemberKey', {index: i, key: 'nocrit', value: 0});
+                commit('updateMemberKey', {index: i, key: 'forcecrit', value: 0});
+                commit('updateMemberKey', {index: i, key: 'respawn', value: 0});
+            }
         },
         checkZoneUnlocks({ rootState, dispatch }) {
             const maxZone = rootState.stat.horde_maxZone.value;

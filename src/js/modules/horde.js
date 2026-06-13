@@ -889,12 +889,21 @@ export default {
                 store.dispatch('horde/updateEnemyStats');
             }
 
-            // Apply recovery
-            if (store.state.horde.player.health > 0) {
-                const passiveRecovery = store.getters['tag/values']('hordePassiveRecovery')[0] * playerStats.recovery * playerStats.healing;
-                const missingHealth = playerStats.health - store.state.horde.player.health;
-                if (passiveRecovery > 0 && missingHealth > 0) {
-                    store.commit('horde/updatePlayerKey', {key: 'health', value: Math.min(playerStats.health, store.state.horde.player.health + missingHealth * passiveRecovery)});
+            // Apply recovery to all alive members
+            const passiveRecoveryBase = store.getters['tag/values']('hordePassiveRecovery')[0];
+            if (passiveRecoveryBase > 0) {
+                for (const recMember of aliveMembers) {
+                    const recIdx = store.state.horde.party.indexOf(recMember);
+                    const recStats = store.state.horde.cachePartyStats[recIdx];
+                    if (recMember.health > 0) {
+                        const passiveRecovery = passiveRecoveryBase * recStats.recovery * recStats.healing;
+                        const missingHealth = recStats.health - recMember.health;
+                        if (missingHealth > 0) {
+                            const newHealth = Math.min(recStats.health, recMember.health + missingHealth * passiveRecovery);
+                            store.commit('horde/updateMemberKey', {index: recIdx, key: 'health', value: newHealth});
+                            if (recIdx === 0) store.commit('horde/updatePlayerKey', {key: 'health', value: newHealth});
+                        }
+                    }
                 }
             }
 
@@ -918,12 +927,21 @@ export default {
 
             tickPlayerCooldowns(secondsSpent);
 
-            // Regen energy and mana
-            if (playerStats.energyRegen > 0 && store.state.horde.player.energy < playerStats.energy) {
-                store.dispatch('horde/updateEnergy', Math.min(store.state.horde.player.energy + playerStats.energyRegen * secondsSpent, playerStats.energy));
-            }
-            if (playerStats.manaRegen > 0 && store.state.horde.player.mana < playerStats.mana) {
-                store.dispatch('horde/updateMana', Math.min(store.state.horde.player.mana + playerStats.manaRegen * secondsSpent, playerStats.mana));
+            // Regen energy and mana for all alive members
+            for (const regMember of aliveMembers) {
+                const regIdx = store.state.horde.party.indexOf(regMember);
+                const regStats = store.state.horde.cachePartyStats[regIdx];
+
+                if (regStats.energyRegen > 0 && regMember.energy < regStats.energy) {
+                    const newEnergy = Math.min(regMember.energy + regStats.energyRegen * secondsSpent, regStats.energy);
+                    store.commit('horde/updateMemberKey', {index: regIdx, key: 'energy', value: newEnergy});
+                    if (regIdx === 0) store.dispatch('horde/updateEnergy', newEnergy);
+                }
+                if (regStats.manaRegen > 0 && regMember.mana < regStats.mana) {
+                    const newMana = Math.min(regMember.mana + regStats.manaRegen * secondsSpent, regStats.mana);
+                    store.commit('horde/updateMemberKey', {index: regIdx, key: 'mana', value: newMana});
+                    if (regIdx === 0) store.dispatch('horde/updateMana', newMana);
+                }
             }
 
             secondsLeft -= secondsSpent;
