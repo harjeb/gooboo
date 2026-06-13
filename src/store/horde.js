@@ -1171,7 +1171,7 @@ export default {
                 commit('updateMemberKey', {index: i, key: 'respawn', value: 0});
             }
         },
-        checkZoneUnlocks({ rootState, dispatch }) {
+        checkZoneUnlocks({ state, rootState, commit, dispatch }) {
             const maxZone = rootState.stat.horde_maxZone.value;
             const maxZoneTotal = rootState.stat.horde_maxZone.total;
             if (maxZoneTotal > 1) {
@@ -1195,6 +1195,9 @@ export default {
             }
             if (!rootState.unlock.hordeEquipmentMastery.use && maxZoneTotal > 74) {
                 dispatch('unlock/unlock', 'hordeEquipmentMastery', {root: true});
+            }
+            if (!rootState.unlock.hordeParty.see && maxZoneTotal > 8) {
+                dispatch('unlock/unlock', 'hordeParty', {root: true});
             }
 
             // Tower unlocks
@@ -1236,6 +1239,14 @@ export default {
             if (maxZone >= HORDE_HEIRLOOM_MIN_ZONE) {
                 const zoneBase = maxZone - HORDE_HEIRLOOM_MIN_ZONE;
                 dispatch('mult/setBase', {name: 'hordeHeirloomChance', key: 'zoneCleared', value: zoneBase * 0.001 + 0.01}, {root: true});
+            }
+
+            // Party size unlocks
+            if (state.partyMaxSize < 2 && maxZoneTotal > 40) {
+                commit('updateKey', {key: 'partyMaxSize', value: 2});
+            }
+            if (state.partyMaxSize < 3 && maxZoneTotal > 80) {
+                commit('updateKey', {key: 'partyMaxSize', value: 3});
             }
         },
         getRareLootReward({ state, rootState, getters, rootGetters, commit, dispatch }, amount = 1) {
@@ -2502,6 +2513,73 @@ export default {
             state.trinket[name].effect.forEach(elem => {
                 dispatch('mult/removeKey', {name: elem.name, key: 'trinket_' + name, type: elem.type}, {root: true});
             });
+        },
+        recruitMember({ state, rootGetters, commit, dispatch }, classId) {
+            const existingInPool = Object.values(state.recruitPool).filter(r => r.classId === classId).length;
+            const existingInParty = state.party.filter(m => m.classId === classId).length;
+            const cost = 100 * Math.pow(2, existingInPool + existingInParty);
+            if (rootGetters['currency/value']('horde_blood') < cost) return;
+
+            const recruitKey = classId + '_' + Date.now();
+            commit('updateSubkey', {name: 'recruitPool', key: recruitKey, value: {
+                classId,
+                level: 1,
+                exp: 0,
+                skillLevel: {},
+                equipLoadout: [],
+                role: 'dps',
+                taunt: false,
+            }});
+            dispatch('currency/spend', {feature: 'horde', name: 'blood', amount: cost}, {root: true});
+        },
+        assignToParty({ state, commit }, recruitKey) {
+            if (state.party.length >= state.partyMaxSize) return;
+            const member = state.recruitPool[recruitKey];
+            if (!member) return;
+            commit('updateKey', {key: 'party', value: [...state.party, {
+                isMain: false,
+                role: member.role,
+                taunt: member.taunt,
+                equipLoadout: member.equipLoadout,
+                classId: member.classId,
+                level: member.level,
+                exp: member.exp,
+                skillLevel: {...member.skillLevel},
+                health: 500,
+                energy: 0,
+                mana: 0,
+                stun: 0,
+                silence: 0,
+                poison: 0,
+                divisionShield: 0,
+                revive: 0,
+                hits: 0,
+                spells: 0,
+                nocrit: 0,
+                forcecrit: 0,
+                cooldowns: {},
+                respawn: 0,
+                dead: false,
+            }]});
+            commit('updateSubkey', {name: 'recruitPool', key: recruitKey, value: undefined});
+        },
+        unassignFromParty({ state, commit }, index) {
+            if (index <= 0 || index >= state.party.length) return;
+            const member = state.party[index];
+            if (member.isMain) return;
+            const newParty = [...state.party];
+            newParty.splice(index, 1);
+            commit('updateKey', {key: 'party', value: newParty});
+            const recruitKey = member.classId + '_' + Date.now();
+            commit('updateSubkey', {name: 'recruitPool', key: recruitKey, value: {
+                classId: member.classId,
+                level: member.level,
+                exp: member.exp,
+                skillLevel: {...member.skillLevel},
+                equipLoadout: [...member.equipLoadout],
+                role: member.role,
+                taunt: member.taunt,
+            }});
         },
         useManaPotion({ state, rootGetters, dispatch }) {
             if (rootGetters['consumable/canAfford']('horde_manaPotion')) {

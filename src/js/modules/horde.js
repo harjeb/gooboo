@@ -971,7 +971,7 @@ export default {
         ...[
             'Warzone', 'MonkeyJungle', 'LoveIsland',
         ].map(elem => 'hordeMonsterTooth' + elem),
-        'hordeClassesSubfeature', 'hordeSacrifice', 'hordeEndOfContent'
+        'hordeClassesSubfeature', 'hordeParty', 'hordeSacrifice', 'hordeEndOfContent'
     ],
     stat: {
         maxZone: {value: 1, showInStatistics: true},

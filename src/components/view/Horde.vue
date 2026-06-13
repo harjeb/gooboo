@@ -5,6 +5,7 @@
       <v-tab href="#heirlooms" v-if="canSeeHeirlooms"><tab-icon-text :text="$vuetify.lang.t('$vuetify.horde.heirloom.tabName')" icon="mdi-necklace"></tab-icon-text></v-tab>
       <v-tab href="#battlepass" v-if="canSeeBattlePass"><tab-icon-text :text="$vuetify.lang.t('$vuetify.horde.battlePass.name')" icon="mdi-passport"></tab-icon-text></v-tab>
       <v-tab href="#souls" v-if="canPrestige"><tab-icon-text :text="$vuetify.lang.t('$vuetify.horde.souls')" icon="mdi-ghost"></tab-icon-text></v-tab>
+      <v-tab href="#party" v-if="canSeeParty"><tab-icon-text text="Party" icon="mdi-account-multiple"></tab-icon-text></v-tab>
     </v-tabs>
     <v-row v-if="tab === 'horde'" no-gutters>
       <v-col class="scroll-container-tab" cols="6">
@@ -38,6 +39,7 @@
         <upgrade-list feature="horde" type="prestige" :requirementStat="upgradePrestigeStat" key="horde-prestige"></upgrade-list>
       </v-col>
     </v-row>
+    <party-management v-else-if="tab === 'party'" class="scroll-container-tab"></party-management>
   </div>
   <div v-else-if="$vuetify.breakpoint.mdAndUp">
     <v-tabs v-model="tab" grow show-arrows>
@@ -46,6 +48,7 @@
       <v-tab href="#heirlooms" v-if="canSeeHeirlooms"><tab-icon-text :text="$vuetify.lang.t('$vuetify.horde.heirloom.tabName')" icon="mdi-necklace"></tab-icon-text></v-tab>
       <v-tab href="#battlepass" v-if="canSeeBattlePass"><tab-icon-text :text="$vuetify.lang.t('$vuetify.horde.battlePass.name')" icon="mdi-passport"></tab-icon-text></v-tab>
       <v-tab href="#souls" v-if="canPrestige"><tab-icon-text :text="$vuetify.lang.t('$vuetify.horde.souls')" icon="mdi-ghost"></tab-icon-text></v-tab>
+      <v-tab href="#party" v-if="canSeeParty"><tab-icon-text text="Party" icon="mdi-account-multiple"></tab-icon-text></v-tab>
     </v-tabs>
     <status class="scroll-container-tab" v-if="tab === 'horde'"></status>
     <v-row v-else-if="tab === 'upgrades'" no-gutters>
@@ -75,6 +78,7 @@
         <upgrade-list feature="horde" type="prestige" :requirementStat="upgradePrestigeStat" key="horde-prestige"></upgrade-list>
       </v-col>
     </v-row>
+    <party-management v-else-if="tab === 'party'" class="scroll-container-tab"></party-management>
   </div>
   <div v-else>
     <v-tabs class="mobile-tabs" v-model="tab" grow show-arrows>
@@ -86,6 +90,7 @@
       <v-tab href="#battlepass" v-if="canSeeBattlePass"><tab-icon-text :text="$vuetify.lang.t('$vuetify.horde.battlePass.name')" icon="mdi-passport"></tab-icon-text></v-tab>
       <v-tab href="#souls" v-if="canPrestige"><tab-icon-text :text="$vuetify.lang.t('$vuetify.horde.souls')" icon="mdi-ghost"></tab-icon-text></v-tab>
       <v-tab href="#upgradesPrestige" v-if="canPrestige"><tab-icon-text name="upgradesPrestige"></tab-icon-text></v-tab>
+      <v-tab href="#party" v-if="canSeeParty"><tab-icon-text text="Party" icon="mdi-account-multiple"></tab-icon-text></v-tab>
     </v-tabs>
     <status v-if="tab === 'horde'"></status>
     <equip-list v-else-if="tab === 'items'"></equip-list>
@@ -101,6 +106,7 @@
       <prestige-inventory></prestige-inventory>
     </div>
     <upgrade-list v-else-if="tab === 'upgradesPrestige'" feature="horde" type="prestige" :requirementStat="upgradePrestigeStat" key="horde-prestige"></upgrade-list>
+    <party-management v-else-if="tab === 'party'"></party-management>
   </div>
 </template>
 
@@ -116,9 +122,10 @@ import SkillTree from '../partial/horde/SkillTree.vue';
 import TrinketList from '../partial/horde/TrinketList.vue';
 import BattlePass from '../partial/horde/BattlePass.vue';
 import HeirloomList from '../partial/horde/HeirloomList.vue';
+import PartyManagement from '../partial/horde/PartyManagement.vue';
 
 export default {
-  components: { UpgradeList, EquipList, Status, PrestigeStatus, PrestigeInventory, TabIconText, SkillTree, TrinketList, BattlePass, HeirloomList },
+  components: { UpgradeList, EquipList, Status, PrestigeStatus, PrestigeInventory, TabIconText, SkillTree, TrinketList, BattlePass, HeirloomList, PartyManagement },
   data: () => ({
     tab: 'horde'
   }),
@@ -147,6 +154,9 @@ export default {
     },
     canSeeBattlePass() {
       return this.$store.state.unlock.hordeClassesSubfeature.see;
+    },
+    canSeeParty() {
+      return this.$store.state.unlock.hordeParty && this.$store.state.unlock.hordeParty.see;
     }
   }
 }
