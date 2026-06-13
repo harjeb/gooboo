@@ -50,6 +50,10 @@ export default {
         bossAvailable: false,
         bossFight: false,
         player: {},
+        party: [],
+        cachePartyStats: [],
+        partyMaxSize: 1,
+        recruitPool: {},
         enemy: null,
         items: {},
         sigil: {},
@@ -702,6 +706,10 @@ export default {
             commit('updateKey', {key: 'selectedArea', value: null});
 
             commit('updateKey', {key: 'player', value: {}});
+            commit('updateKey', {key: 'party', value: []});
+            commit('updateKey', {key: 'cachePartyStats', value: []});
+            commit('updateKey', {key: 'partyMaxSize', value: 1});
+            commit('updateKey', {key: 'recruitPool', value: {}});
             commit('updateKey', {key: 'enemy', value: null});
             commit('updateKey', {key: 'enemyActive', value: {}});
             commit('updateKey', {key: 'cachePlayerStats', value: null});
