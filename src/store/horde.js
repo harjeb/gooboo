@@ -477,7 +477,17 @@ export default {
             Vue.set(state[o.name], o.key, o.value);
         },
         updatePlayerKey(state, o) {
+            // Phase 1: forward to slot 0. Also sync legacy player for migration period.
+            if (state.party.length > 0) {
+                Vue.set(state.party[0], o.key, o.value);
+            }
             Vue.set(state.player, o.key, o.value);
+        },
+        updateMemberKey(state, o) {
+            Vue.set(state.party[o.index], o.key, o.value);
+        },
+        updateMemberSubkey(state, o) {
+            Vue.set(state.party[o.index][o.name], o.key, o.value);
         },
         updateEnemyKey(state, o) {
             if (state.enemy !== null) {
