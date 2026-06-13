@@ -33,45 +33,61 @@ import trinket from "./horde/trinket";
 import sigil_boss from "./horde/sigil_boss";
 import element from "./horde/element";
 
-function playerDie() {
-    if (store.state.horde.player.revive) {
-        store.commit('horde/updatePlayerKey', {key: 'health', value: store.state.horde.cachePlayerStats.health});
-        store.commit('horde/updatePlayerKey', {key: 'revive', value: store.state.horde.player.revive - 1});
+function memberDie(index) {
+    const member = store.state.horde.party[index];
+    const stats = store.state.horde.cachePartyStats[index];
+
+    if (member.revive) {
+        store.commit('horde/updateMemberKey', {index, key: 'health', value: stats.health});
+        store.commit('horde/updateMemberKey', {index, key: 'revive', value: member.revive - 1});
+        if (index === 0) {
+            store.commit('horde/updatePlayerKey', {key: 'health', value: stats.health});
+            store.commit('horde/updatePlayerKey', {key: 'revive', value: member.revive - 1});
+        }
 
         const reviveDivShield = store.getters['tag/values']('hordeReviveDivisionShield')[0];
-        if (reviveDivShield > 0 && store.state.horde.player.divisionShield < store.getters['mult/get']('hordeDivisionShield')) {
-            store.commit('horde/updatePlayerKey', {key: 'divisionShield', value: store.state.horde.player.divisionShield +
-                Math.ceil((store.getters['mult/get']('hordeDivisionShield') - store.state.horde.player.divisionShield) * reviveDivShield)
-            });
+        if (reviveDivShield > 0 && member.divisionShield < store.getters['mult/get']('hordeDivisionShield')) {
+            const newDs = member.divisionShield +
+                Math.ceil((store.getters['mult/get']('hordeDivisionShield') - member.divisionShield) * reviveDivShield);
+            store.commit('horde/updateMemberKey', {index, key: 'divisionShield', value: newDs});
+            if (index === 0) {
+                store.commit('horde/updatePlayerKey', {key: 'divisionShield', value: newDs});
+            }
         }
 
         return false;
     } else {
-        store.commit('horde/updatePlayerKey', {key: 'health', value: 0});
-        store.commit('horde/updateKey', {key: 'combo', value: 0});
-        store.commit('horde/updateKey', {key: 'bossStage', value: 0});
-        store.commit('horde/updateKey', {key: 'bossFight', value: false});
-        store.commit('horde/updateKey', {key: 'playerBuff', value: {}});
-        store.dispatch('horde/updatePlayerCache');
-
-        store.commit('horde/updateKey', {key: 'enemy', value: null});
-
-        if (store.state.horde.currentTower !== null) {
-            // No respawn time for tower deaths
-            store.commit('horde/updateKey', {key: 'currentTower', value: null});
-            store.commit('horde/updateKey', {key: 'towerFloor', value: 0});
-            store.dispatch('horde/resetStats');
-        } else if (store.state.horde.raidboss) {
-            // No respawn time for raid deaths
-            store.commit('horde/updateKey', {key: 'raidboss', value: false});
-            store.dispatch('horde/getRaidbossReward');
-            store.dispatch('horde/resetStats');
-        } else {
-            const respawnTimer = store.getters['mult/get']('hordeRespawn', store.getters['horde/baseRespawnTime']);
-            store.commit('horde/updateKey', {key: 'respawn', value: respawnTimer});
-            store.commit('horde/updateKey', {key: 'maxRespawn', value: respawnTimer});
+        store.commit('horde/updateMemberKey', {index, key: 'health', value: 0});
+        store.commit('horde/updateMemberKey', {index, key: 'dead', value: true});
+        if (index === 0) {
+            store.commit('horde/updatePlayerKey', {key: 'health', value: 0});
         }
         return true;
+    }
+}
+
+function handlePartyWipe() {
+    store.commit('horde/updatePlayerKey', {key: 'health', value: 0});
+    store.commit('horde/updateKey', {key: 'combo', value: 0});
+    store.commit('horde/updateKey', {key: 'bossStage', value: 0});
+    store.commit('horde/updateKey', {key: 'bossFight', value: false});
+    store.commit('horde/updateKey', {key: 'playerBuff', value: {}});
+    store.dispatch('horde/updatePlayerCache');
+
+    store.commit('horde/updateKey', {key: 'enemy', value: null});
+
+    if (store.state.horde.currentTower !== null) {
+        store.commit('horde/updateKey', {key: 'currentTower', value: null});
+        store.commit('horde/updateKey', {key: 'towerFloor', value: 0});
+        store.dispatch('horde/resetStats');
+    } else if (store.state.horde.raidboss) {
+        store.commit('horde/updateKey', {key: 'raidboss', value: false});
+        store.dispatch('horde/getRaidbossReward');
+        store.dispatch('horde/resetStats');
+    } else {
+        const respawnTimer = store.getters['mult/get']('hordeRespawn', store.getters['horde/baseRespawnTime']);
+        store.commit('horde/updateKey', {key: 'respawn', value: respawnTimer});
+        store.commit('horde/updateKey', {key: 'maxRespawn', value: respawnTimer});
     }
 }
 
@@ -786,12 +802,16 @@ export default {
                 }
 
                 if ((playerHealth / playerStats.health) <= enemyStats.execute) {
-                    if (playerDie()) {
-                        // Dying to a boss resets the simulation
-                        if (store.state.horde.bossFight && simulation.dead) {
-                            simulation = {...newSimulation};
+                    if (memberDie(0)) {
+                        if (store.getters['horde/partyAlive'].length === 0) {
+                            // Party wipe — all members dead
+                            if (store.state.horde.bossFight && simulation.dead) {
+                                simulation = {...newSimulation};
+                            }
+                            simulation.dead++;
+                            handlePartyWipe();
                         }
-                        simulation.dead++;
+                        store.commit('horde/updatePlayerKey', {key: 'health', value: 0});
                     }
                 } else {
                     store.commit('horde/updatePlayerKey', {key: 'health', value: playerHealth});
