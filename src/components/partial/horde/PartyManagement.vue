@@ -22,8 +22,17 @@
                                 {{ index === 0 ? $vuetify.lang.t('$vuetify.gooboo.mainCharacter') : $vuetify.lang.t('$vuetify.gooboo.emptySlot') }}
                             </div>
                         </v-col>
-                        <v-col cols="3" class="text-right">
-                            <v-chip v-if="member" x-small :color="roleColor(member.role)">{{ member.role }}</v-chip>
+                        <v-col cols="2">
+                            <v-select v-if="member && !member.isMain" dense hide-details outlined
+                                :value="member.role" :items="roles" class="caption"
+                                @change="setRole(index, $event)"></v-select>
+                            <v-chip v-else-if="member" x-small :color="roleColor(member.role)">{{ member.role }}</v-chip>
+                        </v-col>
+                        <v-col cols="1" class="text-center">
+                            <v-checkbox v-if="member && !member.isMain" dense hide-details
+                                :input-value="member.taunt" @change="toggleTaunt(index)"
+                                class="mt-0 pt-0"></v-checkbox>
+                            <v-icon v-else-if="member && member.taunt" x-small color="blue">mdi-shield</v-icon>
                         </v-col>
                         <v-col cols="2" class="text-right">
                             <v-btn v-if="member && !member.isMain" icon x-small color="error"
@@ -116,6 +125,7 @@ export default {
         return {
             dialog: false,
             selectedRecruit: null,
+            roles: ['tank', 'dps', 'support'],
         };
     },
     computed: {
@@ -190,6 +200,15 @@ export default {
         },
         dismissMember(key) {
             this.$store.commit('horde/updateSubkey', {name: 'recruitPool', key, value: undefined});
+        },
+        setRole(index, role) {
+            this.$store.commit('horde/updateMemberKey', {index, key: 'role', value: role});
+        },
+        toggleTaunt(index) {
+            const member = this.party[index];
+            if (member) {
+                this.$store.commit('horde/updateMemberKey', {index, key: 'taunt', value: !member.taunt});
+            }
         },
     },
 };

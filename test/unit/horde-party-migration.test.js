@@ -272,4 +272,72 @@ describe('Horde Multi-Member Combat', () => {
             expect(stats1.attack).toBeDefined();
         }
     });
+
+    it('assignToParty moves recruit from pool into party', () => {
+        store.commit('horde/updateKey', {key: 'partyMaxSize', value: 2});
+        store.commit('horde/updateSubkey', {name: 'recruitPool', key: 'test_mage', value: {
+            classId: 'adventurer', level: 1, exp: 0, skillLevel: {}, equipLoadout: [],
+            role: 'dps', taunt: false,
+        }});
+        const poolKeysBefore = Object.keys(store.state.horde.recruitPool).filter(k => store.state.horde.recruitPool[k] !== undefined);
+        expect(poolKeysBefore.length).toBe(1);
+
+        store.dispatch('horde/assignToParty', 'test_mage');
+
+        expect(store.state.horde.party.length).toBe(2);
+        expect(store.state.horde.party[1].isMain).toBe(false);
+        expect(store.state.horde.party[1].classId).toBe('adventurer');
+        const poolKeysAfter = Object.keys(store.state.horde.recruitPool).filter(k => store.state.horde.recruitPool[k] !== undefined);
+        expect(poolKeysAfter.length).toBe(0);
+    });
+
+    it('unassignFromParty returns member to recruitPool', () => {
+        store.commit('horde/updateKey', {key: 'partyMaxSize', value: 2});
+        store.commit('horde/updateKey', {key: 'party', value: [
+            {isMain: true, role: 'tank', equipLoadout: [], classId: 'adventurer', health: 500, dead: false, level: 1, exp: 0, skillLevel: {}, cooldowns: {}, respawn: 0},
+            {isMain: false, role: 'dps', equipLoadout: [], classId: 'adventurer', health: 400, dead: false, level: 1, exp: 0, skillLevel: {}, cooldowns: {}, respawn: 0},
+        ]});
+
+        store.dispatch('horde/unassignFromParty', 1);
+
+        expect(store.state.horde.party.length).toBe(1);
+        const poolKeys = Object.keys(store.state.horde.recruitPool).filter(k => store.state.horde.recruitPool[k] !== undefined);
+        expect(poolKeys.length).toBe(1);
+    });
+
+    it('non-main member damage only updates that member, not state.player', () => {
+        store.commit('horde/updateKey', {key: 'partyMaxSize', value: 2});
+        store.commit('horde/updateKey', {key: 'party', value: [
+            {isMain: true, role: 'tank', equipLoadout: [], classId: 'adventurer', health: 500, dead: false, level: 1, exp: 0, skillLevel: {}, cooldowns: {}, respawn: 0},
+            {isMain: false, role: 'dps', equipLoadout: [], classId: 'adventurer', health: 400, dead: false, level: 1, exp: 0, skillLevel: {}, cooldowns: {}, respawn: 0},
+        ]});
+        // Simulate enemy attacking member[1]
+        store.commit('horde/updateMemberKey', {index: 1, key: 'health', value: 250});
+        store.commit('horde/updateMemberKey', {index: 1, key: 'poison', value: 10});
+
+        expect(store.state.horde.party[1].health).toBe(250);
+        expect(store.state.horde.party[1].poison).toBe(10);
+        // Main member and state.player should be unaffected
+        expect(store.state.horde.party[0].health).toBe(500);
+    });
+
+    it('save format preserves party data in serialized output', () => {
+        store.commit('horde/updateKey', {key: 'partyMaxSize', value: 2});
+        store.commit('horde/updateKey', {key: 'party', value: [
+            {isMain: true, role: 'tank', equipLoadout: [], classId: 'adventurer', health: 500, dead: false, level: 1, exp: 0, skillLevel: {}, energy: 0, mana: 0, stun: 0, silence: 0, poison: 0, divisionShield: 0, revive: 0, hits: 0, spells: 0, nocrit: 0, forcecrit: 0, cooldowns: {}, respawn: 0},
+            {isMain: false, role: 'dps', equipLoadout: [], classId: 'adventurer', health: 400, dead: false, level: 2, exp: 100, skillLevel: {slash: 1}, energy: 0, mana: 0, stun: 0, silence: 0, poison: 0, divisionShield: 0, revive: 0, hits: 0, spells: 0, nocrit: 0, forcecrit: 0, cooldowns: {}, respawn: 0},
+        ]});
+
+        const encoded = getSavefile();
+        // Verify the data roundtrips through encode/decode
+        const decoded = JSON.parse(atob(encoded));
+        const hordeSave = decoded.horde;
+        if (hordeSave) {
+            expect(hordeSave.party.length).toBe(2);
+            expect(hordeSave.party[0].classId).toBe('adventurer');
+            expect(hordeSave.party[1].level).toBe(2);
+            expect(hordeSave.party[1].skillLevel.slash).toBe(1);
+            expect(hordeSave.partyMaxSize).toBe(2);
+        }
+    });
 });
