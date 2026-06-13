@@ -142,7 +142,11 @@ function applyCritEffects(amount, memberIndex) {
 }
 
 function tickPlayerCooldowns(seconds) {
-    const hasteMult = store.state.horde.cachePlayerStats.haste * 0.01 + 1;
+    // Use main member's haste for global cooldown ticking
+    const primaryStats = store.state.horde.cachePartyStats.length > 0
+        ? store.state.horde.cachePartyStats[0]
+        : store.state.horde.cachePlayerStats;
+    const hasteMult = (primaryStats?.haste || 0) * 0.01 + 1;
     for (const [key, elem] of Object.entries(store.state.horde.items)) {
         if (elem.activeType === 'utility' ? (elem.equipped && !elem.passive) : elem.cooldownLeft > 0) {
             const newCooldown = elem.cooldownLeft - seconds * (elem.activeType === 'combat' ? hasteMult : 1) * ((elem.equipped && !elem.passive) ? 1 : HORDE_INACTIVE_ITEM_COOLDOWN);

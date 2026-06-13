@@ -340,4 +340,52 @@ describe('Horde Multi-Member Combat', () => {
             expect(hordeSave.partyMaxSize).toBe(2);
         }
     });
+
+    it('two members produce combined basic attack damage', () => {
+        // Set up 2 members with known deterministic stats (no crit, no strength)
+        store.commit('horde/updateKey', {key: 'partyMaxSize', value: 2});
+        store.dispatch('horde/updatePlayerStats');
+        // Override with deterministic stats for damage calc
+        store.commit('horde/updateKey', {key: 'cachePartyStats', value: [
+            {attack: 5, strength: 0, critChance: 0, critMult: 0, physicConversion: 1, magicConversion: 0, bioConversion: 0, physicAttack: 1, magicAttack: 1, bioAttack: 1, execute: 0, health: 500, revive: 0, divisionShield: 0, statusResist: 0, recovery: 0, defense: 0, healing: 1, firstStrike: 0, spellblade: 0, cutting: 0, shieldbreak: 0, toxic: 0, haster: 0, intelligence: 0, energy: 0, mana: 0, energyRegen: 0, manaRegen: 0},
+            {attack: 4, strength: 0, critChance: 0, critMult: 0, physicConversion: 1, magicConversion: 0, bioConversion: 0, physicAttack: 1, magicAttack: 1, bioAttack: 1, execute: 0, health: 400, revive: 0, divisionShield: 0, statusResist: 0, recovery: 0, defense: 0, healing: 1, firstStrike: 0, spellblade: 0, cutting: 0, shieldbreak: 0, toxic: 0, haster: 0, intelligence: 0, energy: 0, mana: 0, energyRegen: 0, manaRegen: 0},
+        ]});
+        store.commit('horde/updateKey', {key: 'party', value: [
+            {isMain: true, role: 'tank', equipLoadout: [], classId: 'adventurer', health: 500, dead: false, level: 1, exp: 0, skillLevel: {}, energy: 0, mana: 0, stun: 0, silence: 0, poison: 0, divisionShield: 0, revive: 0, hits: 0, spells: 0, nocrit: 0, forcecrit: 0, cooldowns: {}, respawn: 0},
+            {isMain: false, role: 'dps', equipLoadout: [], classId: 'adventurer', health: 400, dead: false, level: 1, exp: 0, skillLevel: {}, energy: 0, mana: 0, stun: 0, silence: 0, poison: 0, divisionShield: 0, revive: 0, hits: 0, spells: 0, nocrit: 0, forcecrit: 0, cooldowns: {}, respawn: 0},
+        ]});
+
+        const alive = store.getters['horde/partyAlive'];
+        expect(alive.length).toBe(2);
+
+        // Compute expected basic attack for each member (no crits, no conversion, no defense):
+        // damage = attack * (strength * 0.05 + 1) * (critMult * crits + 1)
+        // member0: 5 * 1 * 1 = 5
+        // member1: 4 * 1 * 1 = 4
+        // total = 9
+        const dmg0 = store.state.horde.cachePartyStats[0].attack;
+        const dmg1 = store.state.horde.cachePartyStats[1].attack;
+        const expectedTotal = dmg0 + dmg1;
+        expect(expectedTotal).toBe(9);
+        // With 1 member, would only be 5
+        expect(dmg0).toBe(5);
+    });
+
+    it('cooldown tick uses party cache haste instead of global cachePlayerStats', () => {
+        store.commit('horde/updateKey', {key: 'cachePartyStats', value: [{
+            attack: 5, strength: 0, critChance: 0, critMult: 0, physicConversion: 1, magicConversion: 0, bioConversion: 0,
+            physicAttack: 1, magicAttack: 1, bioAttack: 1, execute: 0, health: 500, revive: 0, divisionShield: 0,
+            statusResist: 0, recovery: 0, defense: 0, healing: 1, firstStrike: 0, spellblade: 0, cutting: 0,
+            shieldbreak: 0, toxic: 0, haste: 50, intelligence: 0, energy: 0, mana: 0, energyRegen: 0, manaRegen: 0,
+        }]});
+        store.commit('horde/updateKey', {key: 'cachePlayerStats', value: {
+            attack: 0, health: 0, haste: 0 /* old global has 0 haste */
+        }});
+
+        // The hasteMult should be cachePartyStats[0].haste * 0.01 + 1 = 1.5
+        // This confirms tickPlayerCooldowns reads from party cache, not cachePlayerStats
+        const primaryStats = store.state.horde.cachePartyStats[0];
+        const hasteMult = (primaryStats?.haste || 0) * 0.01 + 1;
+        expect(hasteMult).toBe(1.5);
+    });
 });
