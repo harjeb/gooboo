@@ -1384,6 +1384,37 @@ export default {
             }
         }
 
+        // Build party array for save (strip runtime-only fields, keep identifiers + loadout)
+        if (store.state.horde.party.length > 0) {
+            obj.party = store.state.horde.party.map(m => ({
+                isMain: m.isMain,
+                role: m.role,
+                taunt: m.taunt,
+                equipLoadout: m.equipLoadout,
+                classId: m.classId,
+                level: m.level,
+                exp: m.exp,
+                skillLevel: m.skillLevel,
+                health: m.health,
+                energy: m.energy,
+                mana: m.mana,
+                stun: m.stun,
+                silence: m.silence,
+                poison: m.poison,
+                divisionShield: m.divisionShield,
+                revive: m.revive,
+                hits: m.hits,
+                spells: m.spells,
+                nocrit: m.nocrit,
+                forcecrit: m.forcecrit,
+                cooldowns: m.cooldowns,
+                respawn: m.respawn,
+                dead: m.dead,
+            }));
+        }
+        obj.partyMaxSize = store.state.horde.partyMaxSize;
+        obj.recruitPool = store.state.horde.recruitPool;
+
         return obj;
     },
     loadGame(data) {
@@ -1391,7 +1422,8 @@ export default {
             'zone', 'combo', 'respawn', 'maxRespawn', 'bossAvailable', 'bossFight', 'fightTime', 'fightRampage', 'enemyTimer',
             'playerBuff', 'rareLootTimer', 'nostalgiaLost', 'chosenActive', 'currentTower', 'towerFloor', 'taunt',
             'selectedClass', 'selectedArea', 'expLevel', 'skillPoints', 'bossStage', 'trinketDrop', 'bossBonusDifficulty',
-            'autocast', 'sacrificeLevel', 'nextSacrificeLevel', 'raidboss', 'raidbossDefeated', 'raidbossStacks', 'courageScore'
+            'autocast', 'sacrificeLevel', 'nextSacrificeLevel', 'raidboss', 'raidbossDefeated', 'raidbossStacks', 'courageScore',
+            'partyMaxSize'
         ].forEach(elem => {
             if (data[elem] !== undefined) {
                 store.commit('horde/updateKey', {key: elem, value: data[elem]});
@@ -1411,6 +1443,44 @@ export default {
                 store.commit('horde/updatePlayerKey', {key, value: elem});
             }
         }
+
+        // Party system migration: detect old saves and wrap single player into party[0]
+        if (data.party) {
+            store.commit('horde/updateKey', {key: 'party', value: data.party});
+        } else if (data.player) {
+            // Legacy save: wrap single player into party[0]
+            const legacyPlayer = {...data.player};
+            store.commit('horde/updateKey', {key: 'party', value: [{
+                isMain: true,
+                role: 'tank',
+                taunt: data.taunt || false,
+                equipLoadout: [],
+                classId: data.selectedClass || 'adventurer',
+                level: Math.floor(data.expLevel || 0),
+                exp: data.expLevel || 0,
+                skillLevel: data.skillLevel || {},
+                health: legacyPlayer.health ?? 500,
+                energy: legacyPlayer.energy,
+                mana: legacyPlayer.mana,
+                stun: legacyPlayer.stun ?? 0,
+                silence: legacyPlayer.silence ?? 0,
+                poison: legacyPlayer.poison ?? 0,
+                divisionShield: legacyPlayer.divisionShield ?? 0,
+                revive: legacyPlayer.revive ?? 0,
+                hits: legacyPlayer.hits ?? 0,
+                spells: legacyPlayer.spells ?? 0,
+                nocrit: legacyPlayer.nocrit ?? 0,
+                forcecrit: legacyPlayer.forcecrit ?? 0,
+                cooldowns: {},
+                respawn: 0,
+                dead: false,
+            }]});
+            store.commit('horde/updateKey', {key: 'partyMaxSize', value: 1});
+        }
+        if (data.recruitPool) {
+            store.commit('horde/updateKey', {key: 'recruitPool', value: data.recruitPool});
+        }
+
         if (data.enemy) {
             store.commit('horde/updateKey', {key: 'enemy', value: {}});
             for (const [key, elem] of Object.entries(data.enemy)) {
