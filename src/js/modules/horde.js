@@ -85,7 +85,11 @@ function handlePartyWipe() {
         store.dispatch('horde/getRaidbossReward');
         store.dispatch('horde/resetStats');
     } else {
+        // Set per-member respawn timers
         const respawnTimer = store.getters['mult/get']('hordeRespawn', store.getters['horde/baseRespawnTime']);
+        for (let i = 0; i < store.state.horde.party.length; i++) {
+            store.commit('horde/updateMemberKey', {index: i, key: 'respawn', value: respawnTimer});
+        }
         store.commit('horde/updateKey', {key: 'respawn', value: respawnTimer});
         store.commit('horde/updateKey', {key: 'maxRespawn', value: respawnTimer});
     }
@@ -307,15 +311,24 @@ export default {
 
                 simulation.complete = true;
             } else if (respawn > 0) {
-                // Wait for the player to respawn
+                // Party is dead — tick per-member respawn timers
                 secondsSpent = Math.min(respawn, secondsLeft);
-                let newRespawn = respawn - secondsSpent;
+                let minRespawn = Infinity;
 
                 tickEnemyRespawn(secondsSpent);
                 if (simulation.dead) {
                     simulation.time += secondsSpent;
                 }
 
+                for (let i = 0; i < store.state.horde.party.length; i++) {
+                    const member = store.state.horde.party[i];
+                    if (member.respawn > 0) {
+                        const newR = Math.max(0, member.respawn - secondsSpent);
+                        store.commit('horde/updateMemberKey', {index: i, key: 'respawn', value: newR});
+                        if (newR < minRespawn) minRespawn = newR;
+                    }
+                }
+                const newRespawn = minRespawn < Infinity ? minRespawn : respawn - secondsSpent;
                 store.commit('horde/updateKey', {key: 'respawn', value: newRespawn});
                 if (newRespawn <= 0) {
                     store.dispatch('horde/resetStats');
@@ -640,8 +653,12 @@ export default {
                     store.commit('horde/updateEnemyKey', {key: 'health', value: enemyHealth});
                 }
 
-                // Enemy targets a random alive party member
-                const targetMember = aliveMembers[Math.floor(Math.random() * aliveMembers.length)];
+                // Enemy targets based on aggro priority: taunt > tank > random
+                const tauntMembers = aliveMembers.filter(m => m.taunt);
+                const tankMembers = aliveMembers.filter(m => m.role === 'tank' && !m.taunt);
+                const aggroPool = tauntMembers.length > 0 ? tauntMembers :
+                    tankMembers.length > 0 ? tankMembers : aliveMembers;
+                const targetMember = aggroPool[Math.floor(Math.random() * aggroPool.length)];
                 const tIdx = store.state.horde.party.indexOf(targetMember);
                 const tStats = tIdx >= 0 ? store.state.horde.cachePartyStats[tIdx] : playerStats;
                 let targetHealth = targetMember.health;
