@@ -470,7 +470,7 @@ export default {
                                             store.commit('horde/updateEnemyKey', {key: 'attack', value: Math.max(0, store.state.horde.enemy.attack * Math.pow(1 - value, activeMult))});
                                         }
                                     } else if (elem.type === 'poison') {
-                                        const poisonDmg = Math.max(0, getDamage(activeMult * value * mStats.attack, 'bio', playerStats, enemyStats) - enemyStats.defense * enemyStats.maxHealth) / divisionShieldMult;
+                                        const poisonDmg = Math.max(0, getDamage(activeMult * value * mStats.attack, 'bio', mStats, enemyStats) - enemyStats.defense * enemyStats.maxHealth) / divisionShieldMult;
                                         if (poisonDmg > 0) {
                                             store.commit('horde/updateEnemyKey', {key: 'poison', value: poisonDmg + store.state.horde.enemy.poison});
                                             hitShield = true;
@@ -483,9 +483,9 @@ export default {
                                         store.dispatch('horde/addBuff', {name: `${ subfeature === 0 ? 'equipment_' : '' }${ usedAttack }`, time: Math.round(activeMult * value), positive: true, effect: elem.effect});
                                     } else if (elem.type.substring(0, 9) === 'maxdamage') {
                                         const maxdamage = Math.max(0, enemyStats.maxHealth * (enemyHealth / enemyStats.maxHealth - mStats.execute));
-                                        damage += getDamage(activeMult * value * maxdamage, elem.type.substring(9).toLowerCase(), playerStats, enemyStats);
+                                        damage += getDamage(activeMult * value * maxdamage, elem.type.substring(9).toLowerCase(), mStats, enemyStats);
                                     } else if (elem.type.substring(0, 6) === 'damage') {
-                                        damage += getDamage(activeMult * value * mStats.attack, elem.type.substring(6).toLowerCase(), playerStats, enemyStats);
+                                        damage += getDamage(activeMult * value * mStats.attack, elem.type.substring(6).toLowerCase(), mStats, enemyStats);
                                     }
                                 });
 
@@ -527,9 +527,9 @@ export default {
                             const baseDamage = mStats.attack * (HORDE_DAMAGE_INCREASE_PER_STRENGTH * mStats.strength + 1) * (mStats.critMult * crits + 1);
 
                             damageTypes.forEach(damagetype => {
-                                const conversion = playerStats[damagetype + 'Conversion'];
+                                const conversion = mStats[damagetype + 'Conversion'];
                                 if (conversion > 0) {
-                                    damage += getDamage(baseDamage * conversion, damagetype, playerStats, enemyStats)
+                                    damage += getDamage(baseDamage * conversion, damagetype, mStats, enemyStats)
                                 }
                             });
 
@@ -545,7 +545,7 @@ export default {
                             // Apply first strike effects
                             if (member.hits <= 0) {
                                 if (mStats.firstStrike > 0) {
-                                    damage += getDamage(mStats.attack * mStats.firstStrike, 'magic', playerStats, enemyStats);
+                                    damage += getDamage(mStats.attack * mStats.firstStrike, 'magic', mStats, enemyStats);
                                 }
                                 if (store.getters['tag/values']('hordeFirstStrikeStun')[0] > 0) {
                                     store.commit('horde/updateEnemyKey', {key: 'stun', value: store.state.horde.enemy.stun + Math.round(store.getters['tag/values']('hordeFirstStrikeStun')[0])});
@@ -553,7 +553,7 @@ export default {
                             }
                             if (member.spells > 0) {
                                 if (mStats.spellblade > 0) {
-                                    damage += getDamage(mStats.attack * mStats.spellblade, 'magic', playerStats, enemyStats);
+                                    damage += getDamage(mStats.attack * mStats.spellblade, 'magic', mStats, enemyStats);
                                 }
                                 mWriteKey('spells', member.spells - 1);
                             }
@@ -579,11 +579,11 @@ export default {
                             if (damage > 0) {
                                 if (enemyHealth > damage && mStats.cutting > 0 && enemyHealth < Infinity) {
                                     const maxdamage = Math.max(0, enemyStats.maxHealth * ((enemyHealth - damage) / enemyStats.maxHealth - mStats.execute));
-                                    damage += getDamage(maxdamage * mStats.cutting / divisionShieldMult, 'bio', playerStats, enemyStats);
+                                    damage += getDamage(maxdamage * mStats.cutting / divisionShieldMult, 'bio', mStats, enemyStats);
                                 }
 
                                 if (mStats.toxic > 0) {
-                                    store.commit('horde/updateEnemyKey', {key: 'poison', value: getDamage(baseDamage * mStats.toxic / divisionShieldMult, 'bio', playerStats, enemyStats) + store.state.horde.enemy.poison});
+                                    store.commit('horde/updateEnemyKey', {key: 'poison', value: getDamage(baseDamage * mStats.toxic / divisionShieldMult, 'bio', mStats, enemyStats) + store.state.horde.enemy.poison});
                                 }
 
                                 hitShield = true;

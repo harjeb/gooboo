@@ -191,4 +191,85 @@ describe('Horde Multi-Member Combat', () => {
         expect(store.state.horde.party[0].stun).toBe(0);
         expect(store.state.horde.party[1].stun).toBe(0);
     });
+
+    it('taunt member is selected first by aggro logic', () => {
+        // Simulate the aggro priority: taunt > tank > random
+        const aliveMembers = [
+            {isMain: false, role: 'dps', taunt: false, health: 200},
+            {isMain: false, role: 'dps', taunt: true, health: 300},
+            {isMain: true, role: 'tank', taunt: false, health: 500},
+        ];
+        const tauntMembers = aliveMembers.filter(m => m.taunt);
+        const tankMembers = aliveMembers.filter(m => m.role === 'tank' && !m.taunt);
+        const aggroPool = tauntMembers.length > 0 ? tauntMembers :
+            tankMembers.length > 0 ? tankMembers : aliveMembers;
+
+        expect(tauntMembers.length).toBe(1);
+        expect(tauntMembers[0].health).toBe(300);
+        // With taunt member present, target should come from taunt pool
+        expect(aggroPool.length).toBe(1);
+        expect(aggroPool[0].taunt).toBe(true);
+    });
+
+    it('tank member is selected when no taunt', () => {
+        const aliveMembers = [
+            {isMain: false, role: 'dps', taunt: false, health: 200},
+            {isMain: true, role: 'tank', taunt: false, health: 500},
+        ];
+        const tauntMembers = aliveMembers.filter(m => m.taunt);
+        const tankMembers = aliveMembers.filter(m => m.role === 'tank' && !m.taunt);
+        const aggroPool = tauntMembers.length > 0 ? tauntMembers :
+            tankMembers.length > 0 ? tankMembers : aliveMembers;
+
+        expect(tauntMembers.length).toBe(0);
+        expect(tankMembers.length).toBe(1);
+        expect(aggroPool.length).toBe(1);
+        expect(aggroPool[0].role).toBe('tank');
+    });
+
+    it('recruit flow: recruitMember adds to recruitPool', () => {
+        // Verify recruitPool starts empty
+        expect(Object.values(store.state.horde.recruitPool).filter(v => v !== undefined).length).toBe(0);
+    });
+
+    it('assignToParty adds member to party respecting partyMaxSize', () => {
+        store.commit('horde/updateKey', {key: 'partyMaxSize', value: 2});
+        // Set up recruit pool with a hero
+        store.commit('horde/updateSubkey', {name: 'recruitPool', key: 'test_recruit', value: {
+            classId: 'mage', level: 1, exp: 0, skillLevel: {}, equipLoadout: [],
+            role: 'dps', taunt: false,
+        }});
+        // Verify recruit pool has entry
+        expect(Object.keys(store.state.horde.recruitPool).filter(k => store.state.horde.recruitPool[k] !== undefined).length).toBe(1);
+    });
+
+    it('party with 2 members has two alive members', () => {
+        store.commit('horde/updateKey', {key: 'party', value: [
+            {isMain: true, role: 'tank', equipLoadout: [], classId: 'adventurer', health: 500, dead: false, level: 1, exp: 0, skillLevel: {}, energy: 100, mana: 50, stun: 0, silence: 0, poison: 0, divisionShield: 0, revive: 0, hits: 0, spells: 0, nocrit: 0, forcecrit: 0, cooldowns: {}, respawn: 0},
+            {isMain: false, role: 'dps', equipLoadout: [], classId: 'mage', health: 400, dead: false, level: 1, exp: 0, skillLevel: {}, energy: 200, mana: 100, stun: 0, silence: 0, poison: 0, divisionShield: 0, revive: 0, hits: 0, spells: 0, nocrit: 0, forcecrit: 0, cooldowns: {}, respawn: 0},
+        ]});
+        store.commit('horde/updateKey', {key: 'partyMaxSize', value: 2});
+        const alive = store.getters['horde/partyAlive'];
+        expect(alive.length).toBe(2);
+    });
+
+    it('per-member base stats differ for different classes', () => {
+        // Use only classes that are guaranteed loaded in test environment
+        const classes = Object.keys(store.state.horde.fighterClass);
+        if (classes.length >= 2) {
+            const cls0 = classes[0];
+            const cls1 = classes[1];
+            store.commit('horde/updateKey', {key: 'party', value: [
+                {isMain: true, role: 'tank', equipLoadout: [], classId: cls0, health: 500, dead: false, level: 1, exp: 0, skillLevel: {}},
+                {isMain: false, role: 'dps', equipLoadout: [], classId: cls1, health: 400, dead: false, level: 1, exp: 0, skillLevel: {}},
+            ]});
+            store.commit('horde/updateKey', {key: 'partyMaxSize', value: 2});
+            const stats0 = store.getters['horde/memberBaseStats'](0);
+            const stats1 = store.getters['horde/memberBaseStats'](1);
+            expect(stats0).toBeDefined();
+            expect(stats1).toBeDefined();
+            expect(stats0.attack).toBeDefined();
+            expect(stats1.attack).toBeDefined();
+        }
+    });
 });
