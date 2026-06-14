@@ -304,6 +304,46 @@ doubleBitAxe: {
 }
 ```
 
+### Technology Cost Baseline
+
+These values are a first-pass balance target for the MVP and early midgame. The numbers should be tuned after a playable resource curve exists, but they give implementation a concrete starting point.
+
+| Technology | Unlock Requirement | Cost | Time | Effect |
+| --- | --- | --- | --- | --- |
+| `stoneAxe` | `townCenter` | 25 wood, 10 food | 20s | +25% wood gain |
+| `stonePickaxe` | `townCenter` | 30 wood, 15 food | 25s | +25% stone gain |
+| `basicFarming` | `mill` | 40 wood, 25 stone | 35s | unlock farmers, +20% food gain |
+| `warehousing` | `storageYard` | 80 wood, 60 stone | 45s | +50% basic resource caps |
+| `militiaTraining` | `barracks` | 100 food, 50 gold | 60s | unlock militia |
+| `archery` | `barracks` or `archeryRange` | 120 wood, 80 gold | 75s | unlock archers, +10% ranged power |
+| `goldPanning` | `miningCamp` | 80 wood, 60 stone | 60s | unlock gold miners |
+| `handCart` | `storageYard` level 2 | 150 wood, 100 food, 60 gold | 90s | +15% all worker output |
+| `doubleBitAxe` | `lumberCamp` level 2 | 180 wood, 100 food | 100s | +35% wood gain |
+| `quarrySupports` | `quarry` level 2 | 120 wood, 160 stone | 100s | +35% stone gain |
+| `irrigation` | `mill` level 2 | 160 wood, 120 stone, 80 gold | 120s | +35% food gain, +25% food cap |
+| `forging` | `blacksmith` | 180 food, 140 gold | 140s | +15% infantry and cavalry attack |
+| `leatherArmor` | `blacksmith` | 120 food, 180 gold | 140s | +15% basic unit health |
+| `riding` | `stable` | 220 food, 160 gold | 160s | unlock scouts/cavalry branch |
+| `siegeEngineering` | `siegeWorkshop` | 300 wood, 200 stone, 180 gold | 220s | unlock rams and siege bonuses |
+
+Suggested cost curve:
+
+- Tier 1 economy tech: 20-100 total resources, 20-60 seconds.
+- Tier 2 economy tech: 150-400 total resources, 90-160 seconds.
+- First military unlocks: 150-250 total resources, 60-100 seconds.
+- Advanced military tech: 300-700 total resources, 140-240 seconds.
+- Faction reward tech: should require influence plus the normal resource type it improves.
+
+Faction reward tech examples:
+
+| Technology | Unlock Source | Cost | Time | Effect |
+| --- | --- | --- | --- | --- |
+| `advancedForestry` | defeat forest leader | 2 influence, 300 wood, 150 gold | 180s | +50% wood gain, unlock ranger |
+| `ironSmelting` | defeat mountain leader | 2 influence, 250 stone, 200 gold | 200s | unlock iron, +20% armor tech effect |
+| `tradeTaxation` | defeat or ally merchant leader | 3 influence, 300 gold | 180s | +30% passive gold and trade output |
+| `cavalryDoctrine` | defeat raider leader | 3 influence, 250 food, 250 gold | 220s | +25% cavalry power |
+| `siegeCraft` | defeat fortified leader | 4 influence, 400 wood, 300 stone, 250 gold | 260s | unlock stronger siege units |
+
 ## Tools And Equipment
 
 Tools are a progression layer between raw technology and permanent production. A technology can unlock a tool, while buildings and workers decide how much the tool matters.
@@ -406,6 +446,44 @@ militia: {
     tags: ['infantry']
 }
 ```
+
+### Unit Production Costs
+
+These are baseline costs for the first playable combat model. Population cost is intentionally small early so the player feels army growth quickly, while advanced units add iron and longer training time.
+
+| Unit | Building | Unlock | Cost | Pop | Train Time | Role |
+| --- | --- | --- | --- | --- | --- | --- |
+| `militia` | `barracks` | `militiaTraining` | 60 food, 20 gold | 1 | 30s | cheap infantry |
+| `spearman` | `barracks` | `forging` or spear tool | 50 food, 35 wood | 1 | 35s | anti-cavalry infantry |
+| `archer` | `archeryRange` | `archery` | 45 wood, 35 gold | 1 | 35s | ranged damage |
+| `scout` | `stable` | `riding` | 80 food | 1 | 40s | scouting and fast campaigns |
+| `manAtArms` | `barracks` | `ironSmelting` | 80 food, 40 gold, 20 iron | 1 | 50s | stronger infantry |
+| `crossbowman` | `archeryRange` | `advancedForestry` | 80 wood, 50 gold, 10 iron | 1 | 55s | advanced ranged unit |
+| `knight` | `stable` | `cavalryDoctrine` | 120 food, 80 gold, 25 iron | 2 | 80s | heavy cavalry |
+| `batteringRam` | `siegeWorkshop` | `siegeEngineering` | 180 wood, 80 iron | 3 | 120s | anti-fortification siege |
+| `catapult` | `siegeWorkshop` | `siegeCraft` | 220 wood, 120 stone, 100 iron | 4 | 180s | heavy siege |
+
+Suggested unit power targets:
+
+| Unit | Power | Counters |
+| --- | --- | --- |
+| `militia` | 10 | weak baseline |
+| `spearman` | 9 | x2 power vs cavalry |
+| `archer` | 12 | x1.5 power vs infantry |
+| `scout` | 11 | x1.5 campaign speed contribution |
+| `manAtArms` | 18 | strong general infantry |
+| `crossbowman` | 20 | x1.5 power vs armored infantry |
+| `knight` | 32 | x1.5 power vs archers |
+| `batteringRam` | 45 | x3 power vs fortified factions |
+| `catapult` | 70 | x2 power vs large armies or fortifications |
+
+Training queue rules:
+
+- The player pays full unit cost when adding the unit to the queue.
+- Population is reserved immediately, so queued troops cannot exceed housing.
+- If a building is upgraded while units are queued, existing queued items keep their original train time.
+- Offline training should complete as many queued units as elapsed time allows.
+- Batch training can be unlocked later through `barracksQueue`.
 
 ## Factions And Bosses
 
@@ -591,7 +669,7 @@ MVP features:
 - Building queue.
 - Technologies: stone axe, stone pickaxe, basic farming, warehousing, militia training, archery.
 - Tools: axe, pickaxe, hoe, hammer, short sword, bow.
-- Units: militia and archer.
+- Units: militia and archer, using the baseline costs in `Unit Production Costs`.
 - One faction: bandit camp.
 - One boss/leader: bandit chief.
 - Offline progress summary.
