@@ -236,6 +236,59 @@ Technology categories:
 - Leadership: tactics, formations, morale, command capacity.
 - Faction rewards: unique tech unlocked after defeating leaders.
 
+Detailed technology list:
+
+- Woodcutting technologies:
+  - `stoneAxe`: unlocks or improves basic wood gathering.
+  - `doubleBitAxe`: increases lumberjack wood production.
+  - `sawmillTechnique`: increases wood cap and sawmill output.
+  - `forestManagement`: improves long-term wood production and unlocks advanced forest jobs.
+- Quarrying technologies:
+  - `stonePickaxe`: unlocks or improves stone gathering.
+  - `quarrySupports`: improves quarry worker efficiency.
+  - `pulleyTransport`: increases stone cap and construction speed.
+  - `blastQuarrying`: unlocks high-output stone mining with higher cost/upkeep.
+- Gold mining technologies:
+  - `goldPanning`: unlocks early gold generation.
+  - `veinSurveying`: increases gold miner output.
+  - `mineReinforcement`: increases gold cap and reduces mining penalties.
+  - `goldSmelting`: unlocks advanced gold use in elite units and late research.
+- Agriculture technologies:
+  - `basicFarming`: unlocks farmer jobs and stable food income.
+  - `irrigation`: increases food gain and food cap.
+  - `cropRotation`: improves farm scaling.
+  - `animalHusbandry`: unlocks meat or cavalry-related bonuses.
+- Construction technologies:
+  - `carpentry`: reduces wood-heavy building costs.
+  - `masonry`: improves stone buildings, towers, and walls.
+  - `scaffolding`: increases builder effect and construction queue speed.
+  - `craneEngineering`: increases construction speed for large buildings.
+  - `fortifiedWalls`: increases defensive power in faction battles.
+- Military technologies:
+  - `militiaTraining`: unlocks militia and basic barracks training.
+  - `archery`: unlocks archers or improves ranged unit damage.
+  - `forging`: improves infantry and cavalry attack.
+  - `leatherArmor`: improves early unit survivability.
+  - `ironArmor`: unlocks advanced armor scaling.
+  - `riding`: unlocks scouts and cavalry.
+  - `siegeEngineering`: unlocks rams, catapults, and siege bonuses.
+- Economy technologies:
+  - `warehousing`: increases storage caps for basic resources.
+  - `handCart`: increases worker efficiency and offline resource gain.
+  - `tradeRoutes`: unlocks passive gold income from market buildings.
+  - `marketBargaining`: improves resource conversion and market prices.
+- Leadership technologies:
+  - `formationDrills`: improves army power from mixed unit groups.
+  - `morale`: reduces casualties after failed campaigns.
+  - `tacticalCommand`: increases command capacity and campaign speed.
+  - `armyLogistics`: reduces food upkeep or campaign assignment cost.
+- Faction reward technologies:
+  - `advancedForestry`: unlocked by defeating a forest leader; improves wood production and ranger units.
+  - `ironSmelting`: unlocked by defeating a mountain leader; unlocks iron and stronger armor.
+  - `tradeTaxation`: unlocked by defeating or allying with a merchant leader; improves gold income.
+  - `cavalryDoctrine`: unlocked by defeating a raider leader; improves cavalry and scouting.
+  - `siegeCraft`: unlocked by defeating a fortified leader; unlocks stronger siege units.
+
 Research should cost resources and time:
 
 ```js
@@ -247,6 +300,71 @@ doubleBitAxe: {
     timeNeeded: () => 90,
     effect: [
         {name: 'currencyEmpireWoodGain', type: 'mult', value: () => 1.25}
+    ]
+}
+```
+
+## Tools And Equipment
+
+Tools are a progression layer between raw technology and permanent production. A technology can unlock a tool, while buildings and workers decide how much the tool matters.
+
+Recommended tool groups:
+
+- Basic worker tools:
+  - `axe`: basic wood gathering tool.
+  - `pickaxe`: basic stone and gold gathering tool.
+  - `hoe`: basic farming tool.
+  - `hammer`: basic construction tool.
+- Advanced gathering tools:
+  - `ironAxe`: improves lumberjack output.
+  - `ironPickaxe`: improves miners and unlocks iron mining.
+  - `saw`: improves sawmill and wood processing buildings.
+  - `mineLamp`: improves deep mining and reduces mine penalties.
+  - `mineCart`: improves stone/gold/iron transport and resource cap.
+- Construction tools:
+  - `woodenMallet`: improves early construction speed.
+  - `scaffold`: improves large building construction.
+  - `pulley`: reduces heavy building time.
+  - `crane`: provides a late construction speed multiplier.
+- Agriculture tools:
+  - `plow`: improves farms.
+  - `waterWheel`: unlocks irrigation scaling.
+  - `irrigationCanal`: increases food cap and food output.
+  - `granary`: increases food storage and protects offline food gains.
+- Military equipment:
+  - `shortSword`: enables or improves militia.
+  - `spear`: enables spearmen and anti-cavalry counters.
+  - `bow`: enables archers.
+  - `shield`: improves infantry survivability.
+  - `leatherArmor`: early armor item for basic troops.
+  - `ironArmor`: advanced armor item for elite troops.
+- Siege tools:
+  - `batteringRam`: first anti-building siege unit/tool.
+  - `catapult`: ranged siege option.
+  - `siegeTower`: improves fortified faction attacks.
+- Management tools:
+  - `warehouseLedger`: improves storage visibility and cap upgrades.
+  - `marketLedger`: unlocks trade and resource conversion.
+  - `barracksQueue`: unlocks batch unit training.
+  - `researchQueue`: unlocks queued technology research.
+  - `autoAssignWorkers`: unlocks automated worker distribution.
+
+Implementation options:
+
+- Treat tools as regular upgrades if each tool is permanent and only has levels.
+- Treat tools as equipment-like items if workers or military groups can choose between them.
+- For the MVP, use tools as permanent upgrades because it keeps save/load and offline logic simple.
+
+Example permanent tool upgrade:
+
+```js
+ironAxe: {
+    type: 'tool',
+    mode: 'instant',
+    requirement: () => store.state.unlock.empireTechIronSmelting.use,
+    price: () => ({empire_wood: 250, empire_gold: 80, empire_iron: 40}),
+    effect: [
+        {name: 'currencyEmpireWoodGain', type: 'mult', value: () => 1.4}
     ]
 }
 ```
@@ -471,7 +589,8 @@ MVP features:
 - Worker assignment for lumberjack, miner, gold miner, farmer.
 - Buildings: town center, house, lumber camp, quarry, mining camp, mill, storage yard, barracks.
 - Building queue.
-- Technologies: basic economy upgrades for each resource.
+- Technologies: stone axe, stone pickaxe, basic farming, warehousing, militia training, archery.
+- Tools: axe, pickaxe, hoe, hammer, short sword, bow.
 - Units: militia and archer.
 - One faction: bandit camp.
 - One boss/leader: bandit chief.
