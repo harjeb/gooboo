@@ -308,6 +308,14 @@ doubleBitAxe: {
 
 These values are a first-pass balance target for the MVP and early midgame. The numbers should be tuned after a playable resource curve exists, but they give implementation a concrete starting point.
 
+Pacing target:
+
+- The first full content pass should let an active player reach the final listed technology, `siegeCraft`, in about 90-120 minutes.
+- Pure research time across the listed technologies is intentionally much shorter than that target. The remaining time should come from building unlocks, resource growth, army production, faction battles, and leader rewards.
+- Gold and influence should be meaningful bottlenecks, but not hard stalls. If a player is waiting only for gold or influence for more than 10-15 minutes with no useful side action, the economy needs another outlet or a cheaper stepping-stone upgrade.
+- `goldPanning` should appear early enough that the first military unlocks feel planned, not surprise-blocked by gold.
+- The first defeated leader should award enough influence to buy at least one faction reward technology immediately.
+
 | Technology | Unlock Requirement | Cost | Time | Effect |
 | --- | --- | --- | --- | --- |
 | `stoneAxe` | `townCenter` | 25 wood, 10 food | 20s | +25% wood gain |
@@ -316,7 +324,7 @@ These values are a first-pass balance target for the MVP and early midgame. The 
 | `warehousing` | `storageYard` | 80 wood, 60 stone | 45s | +50% basic resource caps |
 | `militiaTraining` | `barracks` | 100 food, 50 gold | 60s | unlock militia |
 | `archery` | `barracks` or `archeryRange` | 120 wood, 80 gold | 75s | unlock archers, +10% ranged power |
-| `goldPanning` | `miningCamp` | 80 wood, 60 stone | 60s | unlock gold miners |
+| `goldPanning` | `miningCamp` | 50 wood, 30 stone | 45s | unlock gold miners |
 | `handCart` | `storageYard` level 2 | 150 wood, 100 food, 60 gold | 90s | +15% all worker output |
 | `doubleBitAxe` | `lumberCamp` level 2 | 180 wood, 100 food | 100s | +35% wood gain |
 | `quarrySupports` | `quarry` level 2 | 120 wood, 160 stone | 100s | +35% stone gain |
@@ -338,11 +346,11 @@ Faction reward tech examples:
 
 | Technology | Unlock Source | Cost | Time | Effect |
 | --- | --- | --- | --- | --- |
-| `advancedForestry` | defeat forest leader | 2 influence, 300 wood, 150 gold | 180s | +50% wood gain, unlock ranger |
-| `ironSmelting` | defeat mountain leader | 2 influence, 250 stone, 200 gold | 200s | unlock iron, +20% armor tech effect |
-| `tradeTaxation` | defeat or ally merchant leader | 3 influence, 300 gold | 180s | +30% passive gold and trade output |
-| `cavalryDoctrine` | defeat raider leader | 3 influence, 250 food, 250 gold | 220s | +25% cavalry power |
-| `siegeCraft` | defeat fortified leader | 4 influence, 400 wood, 300 stone, 250 gold | 260s | unlock stronger siege units |
+| `advancedForestry` | defeat forest leader | 1 influence, 300 wood, 150 gold | 180s | +50% wood gain, unlock ranger |
+| `ironSmelting` | defeat mountain leader | 1 influence, 250 stone, 200 gold | 200s | unlock iron, +20% armor tech effect |
+| `tradeTaxation` | defeat or ally merchant leader | 2 influence, 300 gold | 180s | +30% passive gold and trade output |
+| `cavalryDoctrine` | defeat raider leader | 2 influence, 250 food, 250 gold | 220s | +25% cavalry power |
+| `siegeCraft` | defeat fortified leader | 3 influence, 400 wood, 300 stone, 250 gold | 260s | unlock stronger siege units |
 
 ## Tools And Equipment
 
@@ -505,6 +513,19 @@ Example factions:
 - `mountainHold`: stone/iron-focused; unlocks quarry and armor tech.
 - `merchantLeague`: gold/trade-focused; unlocks market and trade routes.
 - `raiderKingdom`: military gate; unlocks cavalry or siege.
+
+Leader reward pacing:
+
+| Leader | Suggested Timing | One-Time Reward | Purpose |
+| --- | --- | --- | --- |
+| `banditChief` | 25-35 min | 2 influence, 100 gold | buys the first reward tech immediately |
+| `forestElder` | 45-60 min | 2 influence, wood cache | opens `advancedForestry` without blocking later choices |
+| `mountainWarden` | 60-75 min | 2 influence, iron node unlock | opens `ironSmelting` and advanced unit costs |
+| `merchantPrince` | 75-90 min | 3 influence, gold income boost | helps pay for late military tech |
+| `raiderKing` | 90-105 min | 3 influence, cavalry or siege clue | prepares the final faction push |
+| `fortressLord` | 105-120 min | 4 influence, siege relic | enables `siegeCraft` and late siege units |
+
+The reward curve intentionally gives more influence than the minimum required by one path. That spare influence lets the player choose between economy and military rewards instead of following a single forced line.
 
 Faction leader rewards should unlock distinct progression:
 
