@@ -803,6 +803,13 @@ export default {
             commit('updateKey', {key: 'skillActive', value: {}});
             commit('updateKey', {key: 'autocast', value: []});
             commit('updateKey', {key: 'activeTimer', value: 0});
+            // Reset per-member skill fields
+            for (let i = 0; i < state.party.length; i++) {
+                commit('updateMemberKey', {index: i, key: 'skillLevel', value: {}});
+                commit('updateMemberKey', {index: i, key: 'skillActive', value: {}});
+                commit('updateMemberKey', {index: i, key: 'chosenActive', value: null});
+                commit('updateMemberKey', {index: i, key: 'autocast', value: []});
+            }
             commit('updateKey', {key: 'heirloomDrop', value: null});
             commit('updateKey', {key: 'trinketDrop', value: null});
             commit('updateKey', {key: 'bossStage', value: 0});
@@ -892,7 +899,7 @@ export default {
 
             // Sync party[0] to match player during transition
             if (state.party.length === 0) {
-                commit('updateKey', {key: 'party', value: [{...newPlayerStats, isMain: true, role: 'tank', taunt: state.taunt, equipLoadout: [], classId: state.selectedClass, level: Math.floor(state.expLevel || 0), exp: state.expLevel || 0, skillLevel: {...state.skillLevel}, cooldowns: {}, respawn: 0, dead: false}]});
+                commit('updateKey', {key: 'party', value: [{...newPlayerStats, isMain: true, role: 'tank', taunt: state.taunt, equipLoadout: [], classId: state.selectedClass, level: Math.floor(state.expLevel || 0), exp: state.expLevel || 0, skillLevel: {...state.skillLevel}, skillActive: {}, chosenActive: null, autocast: [], cooldowns: {}, respawn: 0, dead: false}]});
                 commit('updateKey', {key: 'cachePartyStats', value: [{}]});
             } else {
                 for (const [key, value] of Object.entries(newPlayerStats)) {
@@ -1175,6 +1182,15 @@ export default {
                     commit('updateKey', {key: 'chosenActive', value: null});
                 }
                 commit('updateKey', {key: 'autocast', value: state.autocast.filter(el => el !== name)});
+                // Also clear from all party members
+                for (let i = 0; i < state.party.length; i++) {
+                    if (state.party[i].chosenActive === name) {
+                        commit('updateMemberKey', {index: i, key: 'chosenActive', value: null});
+                    }
+                    if (state.party[i].autocast) {
+                        commit('updateMemberKey', {index: i, key: 'autocast', value: state.party[i].autocast.filter(el => el !== name)});
+                    }
+                }
 
                 dispatch('updateMysticalShardCap');
                 dispatch('resetStats');
@@ -1220,6 +1236,7 @@ export default {
                 commit('updateMemberKey', {index: i, key: 'nocrit', value: 0});
                 commit('updateMemberKey', {index: i, key: 'forcecrit', value: 0});
                 commit('updateMemberKey', {index: i, key: 'respawn', value: 0});
+                commit('updateMemberKey', {index: i, key: 'chosenActive', value: null});
             }
         },
         checkZoneUnlocks({ state, rootState, commit, dispatch }) {
@@ -1699,8 +1716,9 @@ export default {
                 }
             }
         },
-        useActive({ state, rootState, getters, commit, dispatch }, name) {
+        useActive({ state, rootState, getters, commit, dispatch }, {name, memberIndex = 0}) {
             const subfeature = rootState.system.features.horde.currentSubfeature;
+            const member = state.party[memberIndex];
             let item = null;
             let activeMult = 1;
             if (subfeature === 0) {
@@ -1710,21 +1728,24 @@ export default {
                 }
             } else if (subfeature === 1) {
                 const split = name.split('_');
+                const classId = member?.classId || state.selectedClass;
                 if (split[0] === 'skill') {
-                    item = state.fighterClass[state.selectedClass].skills[split[1]];
+                    item = state.fighterClass[classId]?.skills?.[split[1]];
                 } else if (split[0] === 'trinket') {
                     item = state.trinket[split[1]];
                 }
             }
-            const cooldownLeft = subfeature === 1 ? state.skillActive[name] : item.cooldownLeft;
-            const level = subfeature === 1 ? (state.skillLevel[name.split('_')[1]] ?? 0) : item.level;
+            const memberSkillActive = member?.skillActive || state.skillActive;
+            const memberSkillLevel = member?.skillLevel || state.skillLevel;
+            const cooldownLeft = subfeature === 1 ? (memberSkillActive[name] || 0) : item.cooldownLeft;
+            const level = subfeature === 1 ? (memberSkillLevel[name.split('_')[1]] ?? 0) : item.level;
             const activeCost = item.activeCost !== undefined ? item.activeCost(level) : {};
             if (
                 item &&
                 (subfeature !== 0 || item.equipped) &&
                 cooldownLeft <= 0 &&
-                (activeCost.energy === undefined || state.player.energy >= activeCost.energy) &&
-                (activeCost.mana === undefined || state.player.mana >= activeCost.mana)
+                (activeCost.energy === undefined || (member?.energy ?? state.player.energy) >= activeCost.energy) &&
+                (activeCost.mana === undefined || (member?.mana ?? state.player.mana) >= activeCost.mana)
             ) {
                 if (item.activeType === 'utility') {
                     const cooldown = Math.ceil(item.cooldown(level));
@@ -1754,20 +1775,27 @@ export default {
                     });
 
                     if (activeCost.energy !== undefined) {
-                        dispatch('updateEnergy', state.player.energy - activeCost.energy);
+                        if (memberIndex === 0) dispatch('updateEnergy', (member?.energy ?? state.player.energy) - activeCost.energy);
+                        else commit('updateMemberKey', {index: memberIndex, key: 'energy', value: (member?.energy ?? 0) - activeCost.energy});
                     }
                     if (activeCost.mana !== undefined) {
-                        dispatch('updateMana', state.player.mana - activeCost.mana);
+                        if (memberIndex === 0) dispatch('updateMana', (member?.mana ?? state.player.mana) - activeCost.mana);
+                        else commit('updateMemberKey', {index: memberIndex, key: 'mana', value: (member?.mana ?? 0) - activeCost.mana});
                     }
 
                     const newCooldown = Math.ceil(cooldown * ((cooldownLeft / cooldown) - (2 - Math.pow(2, charges + 1))) / Math.pow(2, charges));
                     if (subfeature === 0) {
                         commit('updateItemKey', {name, key: 'cooldownLeft', value: newCooldown});
                     } else if (subfeature === 1) {
-                        commit('updateSubkey', {name: 'skillActive', key: name, value: newCooldown});
+                        commit('updateMemberSubkey', {index: memberIndex, name: 'skillActive', key: name, value: newCooldown});
                     }
                 } else {
-                    commit('updateKey', {key: 'chosenActive', value: name === state.chosenActive ? null : name});
+                    const memberChosenActive = member?.chosenActive;
+                    const newChosen = name === (memberChosenActive ?? state.chosenActive) ? null : name;
+                    commit('updateMemberKey', {index: memberIndex, key: 'chosenActive', value: newChosen});
+                    if (memberIndex === 0) {
+                        commit('updateKey', {key: 'chosenActive', value: newChosen});
+                    }
                 }
             }
         },
@@ -1867,6 +1895,13 @@ export default {
             }
             commit('updateKey', {key: 'skillLevel', value: {}});
             commit('updateKey', {key: 'skillActive', value: {}});
+            // Reset per-member skill fields
+            for (let i = 0; i < state.party.length; i++) {
+                commit('updateMemberKey', {index: i, key: 'skillLevel', value: {}});
+                commit('updateMemberKey', {index: i, key: 'skillActive', value: {}});
+                commit('updateMemberKey', {index: i, key: 'chosenActive', value: null});
+                commit('updateMemberKey', {index: i, key: 'autocast', value: []});
+            }
             for (const [key, elem] of Object.entries(state.trinket)) {
                 if (elem.isActive) {
                     commit('updateTrinketKey', {name: key, key: 'isActive', value: false});
@@ -2588,11 +2623,21 @@ export default {
                 });
             }
         },
-        toggleAutocast({ state, rootGetters, commit }, name) {
-            if (state.autocast.includes(name)) {
-                commit('updateKey', {key: 'autocast', value: state.autocast.filter(el => el !== name)});
-            } else if (state.autocast.length < rootGetters['mult/get']('hordeAutocast')) {
-                commit('updateKey', {key: 'autocast', value: [...state.autocast, name]});
+        toggleAutocast({ state, rootGetters, commit }, {name, memberIndex = 0}) {
+            const member = state.party[memberIndex];
+            const memberAutocast = member?.autocast || state.autocast;
+            if (memberAutocast.includes(name)) {
+                const newAutocast = memberAutocast.filter(el => el !== name);
+                commit('updateMemberKey', {index: memberIndex, key: 'autocast', value: newAutocast});
+                if (memberIndex === 0) {
+                    commit('updateKey', {key: 'autocast', value: newAutocast});
+                }
+            } else if (memberAutocast.length < rootGetters['mult/get']('hordeAutocast')) {
+                const newAutocast = [...memberAutocast, name];
+                commit('updateMemberKey', {index: memberIndex, key: 'autocast', value: newAutocast});
+                if (memberIndex === 0) {
+                    commit('updateKey', {key: 'autocast', value: newAutocast});
+                }
             }
         },
         findHeirloomBoost({ state, commit, dispatch }, index) {
@@ -2669,6 +2714,9 @@ export default {
                 level: member.level,
                 exp: member.exp,
                 skillLevel: {...member.skillLevel},
+                skillActive: {},
+                chosenActive: null,
+                autocast: [],
                 health: 500,
                 energy: 0,
                 mana: 0,

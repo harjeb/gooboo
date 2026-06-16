@@ -2,5 +2,10 @@ module.exports = {
   "transpileDependencies": [
     "vuetify"
   ],
-  publicPath: process.env.NODE_ENV === 'production' ? '/gooboo/' : '/'
+  publicPath: '/',
+  devServer: {
+    port: 8022,
+    host: '0.0.0.0',
+    allowedHosts: 'all'
+  }
 }

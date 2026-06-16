@@ -705,7 +705,7 @@ export default {
       return APP_ENV === 'WEB';
     },
     canSeeDebug() {
-      return APP_TESTING && this.$store.state.unlock.debugFeature.see;
+      return APP_TESTING;
     },
     activeTutorialCss() {
       const activeTutorial = this.$store.getters['system/activeTutorial'];

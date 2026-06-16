@@ -100,20 +100,45 @@ export default {
       type: Boolean,
       required: false,
       default: false
+    },
+    memberIndex: {
+      type: Number,
+      required: false,
+      default: 0
     }
   },
   computed: {
     ...mapState({
       playerStats: state => state.horde.player,
-      chosenActive: state => state.horde.chosenActive,
       subfeature: state => state.system.features.horde.currentSubfeature,
       isFrozen: state => state.cryolab.horde.active,
     }),
+    member() {
+      return this.$store.state.horde.party[this.memberIndex];
+    },
+    chosenActive() {
+      return this.member?.chosenActive ?? this.$store.state.horde.chosenActive;
+    },
+    memberClassId() {
+      return this.member?.classId || this.$store.state.horde.selectedClass;
+    },
+    memberSkillLevel() {
+      return this.member?.skillLevel || this.$store.state.horde.skillLevel;
+    },
+    memberSkillActive() {
+      return this.member?.skillActive || this.$store.state.horde.skillActive;
+    },
+    memberAutocast() {
+      return this.member?.autocast || this.$store.state.horde.autocast;
+    },
+    memberStats() {
+      return this.$store.state.horde.cachePartyStats[this.memberIndex] || this.$store.state.horde.cachePlayerStats;
+    },
     item() {
       if (this.subfeature === 1) {
         const split = this.name.split('_');
         if (split[0] === 'skill') {
-          return this.$store.state.horde.fighterClass[this.$store.state.horde.selectedClass].skills[split[1]];
+          return this.$store.state.horde.fighterClass[this.memberClassId]?.skills?.[split[1]];
         } else if (split[0] === 'trinket') {
           return this.$store.state.horde.trinket[split[1]];
         }
@@ -121,35 +146,39 @@ export default {
       return this.$store.state.horde.items[this.name];
     },
     cooldownLeft() {
-      return this.subfeature === 1 ? this.$store.state.horde.skillActive[this.name] : this.item.cooldownLeft;
+      if (this.subfeature === 1) {
+        return this.memberSkillActive[this.name] ?? this.$store.state.horde.skillActive[this.name];
+      }
+      return this.item?.cooldownLeft;
     },
     activeColor() {
-      return this.subfeature === 1 ? this.item.color : this.item.activeColor;
+      return this.subfeature === 1 ? (this.item?.color) : (this.item?.activeColor);
     },
     activeIcon() {
-      return this.subfeature === 1 ? this.item.icon : this.item.activeIcon;
+      return this.subfeature === 1 ? (this.item?.icon) : (this.item?.activeIcon);
     },
     itemLevel() {
       if (this.subfeature === 1) {
         const split = this.name.split('_');
         if (split[0] === 'skill') {
-          return this.$store.state.horde.skillLevel[this.name.split('_')[1]] ?? 0;
+          return this.memberSkillLevel[this.name.split('_')[1]] ?? 0;
         } else if (split[0] === 'trinket') {
-          return this.$store.state.horde.trinket[split[1]].level;
+          return this.$store.state.horde.trinket[split[1]]?.level;
         }
       }
-      return this.item.level;
+      return this.item?.level;
     },
     hasteMult() {
-      return this.item.activeType === 'combat' ? (this.$store.state.horde.cachePlayerStats.haste * 0.01 + 1) : 1;
+      return this.item?.activeType === 'combat' ? ((this.memberStats?.haste || 0) * 0.01 + 1) : 1;
     },
     cooldown() {
-      return Math.ceil(this.item.cooldown(this.itemLevel));
+      return this.item ? Math.ceil(this.item.cooldown(this.itemLevel)) : 0;
     },
     cooldownPercent() {
-      return 100 * (1 - (this.cooldownLeft / this.cooldown));
+      return this.cooldown > 0 ? 100 * (1 - (this.cooldownLeft / this.cooldown)) : 0;
     },
     effect() {
+      if (!this.item) return [];
       const activeMult = this.subfeature === 0 && this.item.masteryLevel >= 4 ? 1.5 : 1;
       return this.item.active(this.itemLevel).map(elem => {
         let obj = {...elem};
@@ -172,42 +201,42 @@ export default {
       });
     },
     activeCost() {
-      return this.item.activeCost !== undefined ? this.item.activeCost(this.itemLevel) : {};
+      return this.item?.activeCost !== undefined ? this.item.activeCost(this.itemLevel) : {};
     },
     playerMaxHealth() {
-      return this.$store.state.horde.cachePlayerStats.health;
+      return this.memberStats?.health;
     },
     playerAttack() {
-      return this.$store.state.horde.cachePlayerStats.attack;
+      return this.memberStats?.attack;
     },
     cooldownRecover() {
       return HORDE_INACTIVE_ITEM_COOLDOWN;
     },
     charges() {
-      return Math.floor(logBase(2 - (this.cooldownLeft / this.cooldown), 2));
+      return this.cooldown > 0 ? Math.floor(logBase(2 - (this.cooldownLeft / this.cooldown), 2)) : 0;
     },
     nextChargeTime() {
       return (0 - (2 - Math.pow(2, this.charges + 1) - this.cooldownLeft / this.cooldown)) * this.cooldown;
     },
     autocastPrio() {
-      return this.$store.state.horde.autocast.findIndex(el => el === this.name) + 1;
+      return this.memberAutocast.findIndex(el => el === this.name) + 1;
     },
     isAutocasting() {
-      return this.$store.state.horde.autocast.includes(this.name);
+      return this.memberAutocast.includes(this.name);
     },
     canAutocast() {
-      return this.$store.state.horde.autocast.length < this.$store.getters['mult/get']('hordeAutocast');
+      return this.memberAutocast.length < this.$store.getters['mult/get']('hordeAutocast');
     },
     canSeeAutocast() {
-      return this.showAutocast && this.item.activeType === 'combat' && this.$store.getters['mult/get']('hordeAutocast') >= 1;
+      return this.showAutocast && this.item?.activeType === 'combat' && this.$store.getters['mult/get']('hordeAutocast') >= 1;
     }
   },
   methods: {
     use() {
-      this.$store.dispatch('horde/useActive', this.name);
+      this.$store.dispatch('horde/useActive', {name: this.name, memberIndex: this.memberIndex});
     },
     toggleAutocast() {
-      this.$store.dispatch('horde/toggleAutocast', this.name);
+      this.$store.dispatch('horde/toggleAutocast', {name: this.name, memberIndex: this.memberIndex});
     }
   }
 }

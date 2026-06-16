@@ -12,7 +12,7 @@
                         <v-col cols="1">
                             <v-icon small>{{ index === 0 ? 'mdi-star' : 'mdi-shield-account' }}</v-icon>
                         </v-col>
-                        <v-col cols="6">
+                        <v-col cols="5">
                             <div v-if="member" class="body-2">
                                 <v-icon small class="mr-1">{{ classIcon(member.classId) }}</v-icon>
                                 {{ className(member.classId) }}
@@ -28,7 +28,7 @@
                                 @change="setRole(index, $event)"></v-select>
                             <v-chip v-else-if="member" x-small :color="roleColor(member.role)">{{ member.role }}</v-chip>
                         </v-col>
-                        <v-col cols="1" class="text-center">
+                        <v-col cols="2" class="text-center">
                             <v-checkbox v-if="member && !member.isMain" dense hide-details
                                 :input-value="member.taunt" @change="toggleTaunt(index)"
                                 class="mt-0 pt-0"></v-checkbox>
@@ -39,6 +39,15 @@
                                 @click="benchMember(index)">
                                 <v-icon>mdi-arrow-down-bold</v-icon>
                             </v-btn>
+                        </v-col>
+                    </v-row>
+                    <!-- Per-member active skills (class mode) -->
+                    <v-row v-if="member && subfeature === 1 && memberActives(index).length > 0" no-gutters class="mt-1">
+                        <v-col cols="12">
+                            <div class="d-flex flex-wrap">
+                                <active v-for="name in memberActives(index)" :key="'ma-'+name"
+                                    class="mr-1" :name="name" :member-index="index" show-autocast></active>
+                            </div>
                         </v-col>
                     </v-row>
                 </v-card>
@@ -118,9 +127,11 @@
 
 <script>
 import { mapState } from 'vuex';
+import Active from './Active.vue';
 
 export default {
     name: 'PartyManagement',
+    components: { Active },
     data() {
         return {
             dialog: false,
@@ -209,6 +220,18 @@ export default {
             if (member) {
                 this.$store.commit('horde/updateMemberKey', {index, key: 'taunt', value: !member.taunt});
             }
+        },
+        memberActives(index) {
+            const member = this.party[index];
+            if (!member || this.subfeature !== 1) return [];
+            const classId = member.classId;
+            const classObj = this.$store.state.horde.fighterClass[classId];
+            if (!classObj) return [];
+            const memberSkillLevel = member.skillLevel || {};
+            return Object.keys(classObj.skills).filter(name => {
+                const skill = classObj.skills[name];
+                return skill.type === 'active' && (memberSkillLevel[name] || 0) > 0;
+            }).map(name => 'skill_' + name);
         },
     },
 };

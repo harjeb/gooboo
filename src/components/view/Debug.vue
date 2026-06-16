@@ -47,6 +47,10 @@
           <v-icon class="mr-1">mdi-school</v-icon>
           max school
         </v-btn>
+        <v-btn class="ma-1" color="success" @click="quickCombat">
+          <v-icon class="mr-1">mdi-sword-cross</v-icon>
+          quick combat
+        </v-btn>
         <div class="ma-1">Total time spent: {{ $formatTime(totalTime) }}</div>
         <div>Today is {{ currentDay }}</div>
       </div>
@@ -527,6 +531,55 @@ export default {
           this.$store.commit('school/updateSubjectKey', {name: key, key: 'grade', value: 100});
         }
       }
+    },
+    quickCombat() {
+      const store = this.$store;
+      // Unlock horde feature
+      store.dispatch('unlock/unlock', 'hordeFeature');
+      store.dispatch('unlock/unlock', 'hordeParty');
+      // Switch to class mode (subfeature: 1)
+      store.commit('system/updateSubfeature', {key: 'horde', value: 1});
+      // Grant combat currencies
+      store.commit('currency/add', {feature: 'horde', name: 'blood', amount: 1e8});
+      store.commit('currency/add', {feature: 'horde', name: 'bone', amount: 1e8});
+      store.commit('currency/add', {feature: 'horde', name: 'monsterPart', amount: 1e8});
+      // Set area and zone
+      store.commit('horde/updateKey', {key: 'selectedArea', value: 'warzone'});
+      store.commit('horde/updateKey', {key: 'zone', value: 1});
+      // Set selected class for main character
+      store.commit('horde/updateKey', {key: 'selectedClass', value: 'adventurer'});
+      // Set party size to 3
+      store.commit('horde/updateKey', {key: 'partyMaxSize', value: 3});
+      // Init party[0] if empty
+      if (store.state.horde.party.length === 0) {
+        store.commit('horde/updateKey', {key: 'party', value: [{
+          isMain: true, role: 'tank', taunt: false, equipLoadout: [],
+          classId: 'adventurer', level: 1, exp: 0, skillLevel: {},
+          skillActive: {}, chosenActive: null, autocast: [],
+          health: 500, energy: 0, mana: 0,
+          stun: 0, silence: 0, poison: 0, divisionShield: 0,
+          revive: 0, hits: 0, spells: 0, nocrit: 0, forcecrit: 0,
+          cooldowns: {}, respawn: 0, dead: false,
+        }]});
+      }
+      // Set health for party[0]
+      store.commit('horde/updatePlayerKey', {key: 'health', value: 500});
+      // Recruit + assign 2 party members (tank knight + dps mage)
+      const recruitAndAssign = (classId, role) => {
+        const key = classId + '_' + Date.now() + '_' + Math.random();
+        store.commit('horde/updateSubkey', {name: 'recruitPool', key, value: {
+          classId, level: 1, exp: 0, skillLevel: {}, equipLoadout: [], role, taunt: role === 'tank'
+        }});
+        store.dispatch('horde/assignToParty', key);
+      };
+      recruitAndAssign('knight', 'tank');
+      recruitAndAssign('mage', 'dps');
+      // Force enemy spawn (max out timer)
+      store.commit('horde/updateKey', {key: 'enemyTimer', value: 50});
+      // Refresh player cache
+      store.dispatch('horde/updatePlayerCache');
+      // Navigate to horde
+      store.commit('system/updateKey', {key: 'screen', value: 'horde'});
     },
   },
   watch: {
